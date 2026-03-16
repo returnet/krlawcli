@@ -65,3 +65,28 @@ class HttpClient:
                 raise NetworkError(f"요청 실패: {e}") from e
 
         raise NetworkError(f"최대 재시도 초과: {url}")
+
+    def post(
+        self,
+        url: str,
+        params: dict | None = None,
+        data: dict | None = None,
+        headers: dict | None = None,
+    ) -> str:
+        try:
+            response = self._session.post(
+                url, params=params, data=data, headers=headers, timeout=30
+            )
+            response.raise_for_status()
+            return response.text
+        except requests.exceptions.ConnectionError as e:
+            raise NetworkError(f"연결 실패: {url}") from e
+        except requests.exceptions.Timeout as e:
+            raise NetworkError(f"타임아웃: {url}") from e
+        except requests.exceptions.HTTPError as e:
+            raise NetworkError(f"HTTP 오류: {e}") from e
+        except requests.exceptions.RequestException as e:
+            raise NetworkError(f"요청 실패: {e}") from e
+
+    def set_cookie(self, name: str, value: str, domain: str, path: str = "/") -> None:
+        self._session.cookies.set(name, value, domain=domain, path=path)

@@ -2,15 +2,26 @@
 <html>
 <head><title>법령 검색 - 국가법령정보센터</title></head>
 <body>
-<ul class="result_list">
-  <li>
-    <a class="law_name" href="/LSW/lsInfoP.do?lsiSeq=61603">형법</a>
-    <span class="law_type">법률</span>
-  </li>
-  <li>
-    <a class="law_name" href="/LSW/lsInfoP.do?lsiSeq=12345">형사소송법</a>
-    <span class="law_type">법률</span>
-  </li>
-</ul>
+<div id="listDiv">
+  <div class="left_area" id="lelistwrapLeft">
+    <ul class="left_list_bx type02">
+      <input type="hidden" id="direct1" value="284025">
+      <li id="liBgcolor0" class="on">
+        <a href="#" onclick="lsViewWideAll('284025','20260312','liBgcolor0',$(this),'3','0','Y','81'); return false;"
+           title="형법&#10;[시행 2026. 3. 12.] [법률 제21450호, 2026. 3. 12., 일부개정]">
+          <span class="tx">1. &nbsp;<strong class="tbl_tx_type">형법</strong></span>
+          <span class="tx2">[시행 2026. 3. 12.] [법률 제21450호, 2026. 3. 12., 일부개정]</span>
+        </a>
+      </li>
+      <li id="liBgcolor1">
+        <a href="#" onclick="lsViewWideAll('235555','20220701','liBgcolor1',$(this),'3','0','Y','81'); return false;"
+           title="군형법&#10;[시행 2022. 7. 1.] [법률 제18465호, 2021. 9. 24., 타법개정]">
+          <span class="tx">2. &nbsp;군<strong class="tbl_tx_type">형법</strong></span>
+          <span class="tx2">[시행 2022. 7. 1.] [법률 제18465호, 2021. 9. 24., 타법개정]</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</div>
 </body>
 </html>

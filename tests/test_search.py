@@ -17,14 +17,15 @@ def test_parse_search_results_lsi_seq():
     html = (FIXTURE_DIR / "search_results.html").read_text()
     results = _parse_search_results(html)
     hyeong = next(r for r in results if r.law_name == "형법")
-    assert hyeong.lsi_seq == "61603"
+    assert hyeong.lsi_seq == "284025"
 
 
-def test_parse_search_results_law_type():
+def test_parse_search_results_dedup():
+    """같은 lsiSeq가 두 번 등장하면 한 번만 반환."""
     html = (FIXTURE_DIR / "search_results.html").read_text()
     results = _parse_search_results(html)
-    hyeong = next(r for r in results if r.law_name == "형법")
-    assert hyeong.law_type == "법률"
+    seq_list = [r.lsi_seq for r in results]
+    assert len(seq_list) == len(set(seq_list))
 
 
 def test_parse_empty_html():
