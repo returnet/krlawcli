@@ -1,80 +1,149 @@
-# klaw-skill
-> 대한민국 법령 조회 Agent Skill + CLI (API 없이 law.go.kr 스크래핑)
+# klaw
 
-## Overview
+> 대한민국 법령 조회 CLI + LLM 에이전트 스킬 (API 없이 law.go.kr 스크래핑)
 
-klaw는 국가법령정보센터(law.go.kr)를 웹 스크래핑으로 조회하는 CLI 도구 겸 LLM 에이전트 스킬이다.
-API 키 없이 동작하며, JSON 출력으로 에이전트 통합을 지원한다.
+## 개요
 
-## Tech Stack
+`klaw`는 국가법령정보센터(law.go.kr)를 스크래핑하여 법령과 조문을 조회하는 도구다.
+API 키 없이 동작하며, `--json` 출력으로 LLM 에이전트와 통합된다.
 
-- Python 3.12
-- [uv](https://docs.astral.sh/uv/) (패키지 관리)
-- requests + selectolax (HTTP / HTML 파싱)
-- typer + rich (CLI / 출력)
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/)
-
-### Installation
+## 설치
 
 ```bash
+# 의존성 설치 (Python 3.12+, uv 필요)
 uv sync
 ```
 
-### Running
+## 실행
 
 ```bash
-# CLI 직접 실행
-uv run klaw --help
-
-# 또는 script/klaw (에이전트 진입점)
+# script/klaw (에이전트·사용자 진입점 — uv sync 자동 처리)
 script/klaw --help
+
+# 또는 uv로 직접
+uv run klaw --help
 ```
 
-### Testing
+## 명령어
+
+### search — 법령·조문 검색
 
 ```bash
-make test        # 단위 테스트
-make test-live   # 라이브 통합 테스트 (네트워크 필요)
-make lint        # 린트
+# 법령명으로 검색 (기본)
+script/klaw search 형법 --json
+
+# 조문 본문에서 키워드 검색
+script/klaw search 살인 --section body --json
+script/klaw search 개인정보 -s body --json
+
+# 조문 제목으로 검색
+script/klaw search 손해배상 -s title --json
+
+# 페이지네이션 (has_next: true 이면 다음 페이지 존재)
+script/klaw search 계약 -s body --page 2 --json
 ```
 
-## Project Structure
+**출력 (법령명 검색)**
+```json
+{
+  "results": [
+    {"law_name": "형법", "lsi_seq": "284025", "law_type": "법령"}
+  ],
+  "total_count": 9,
+  "page": 1,
+  "has_next": false
+}
+```
+
+**출력 (조문 검색)**
+```json
+{
+  "results": [
+    {
+      "law_name": "형법",
+      "lsi_seq": "284025",
+      "law_type": "법령",
+      "matched_articles": [
+        {"article_number": "제250조", "article_title": "살인, 존속살해"}
+      ]
+    }
+  ],
+  "total_count": 101,
+  "page": 1,
+  "has_next": true
+}
+```
+
+### article — 특정 조문 전문 조회
+
+```bash
+script/klaw article 형법 제250조 --json
+script/klaw article 근로기준법 36 --json   # 숫자만도 허용
+```
+
+```json
+{"article": "제250조", "title": "살인, 존속살해", "text": "사람을 살해한 자는..."}
+```
+
+### show — 법령 전체 조문 목록
+
+```bash
+script/klaw show 형법 --json
+```
+
+### text — 법령 전문(全文)
+
+```bash
+script/klaw text 형법 --json
+```
+
+## 옵션
+
+| 옵션 | 설명 |
+|------|------|
+| `--json` | JSON 출력 |
+| `--no-cache` | 캐시 무시 (최신 데이터 강제 조회) |
+| `--max N` | 검색 결과 최대 수 (기본 20, 최대 100) |
+| `--section / -s` | 검색 범위: `name`(법령명) \| `body`(조문내용) \| `title`(조문제목) |
+| `--page / -p` | 페이지 번호 (기본 1) |
+
+## LLM 에이전트 통합
+
+`SKILL.md`를 참조하라. 에이전트가 해당 파일만 읽으면 법령 시멘틱 검색 워크플로우를 수행할 수 있다.
+
+## 프로젝트 구조
 
 ```
 project/
-  core/         - HTTP 클라이언트, 캐시
-  law/          - 검색, 파싱, 조문 추출
-  cli/          - Typer CLI, 출력 포맷
+  core/       HTTP 클라이언트, 파일 캐시
+  law/        검색, 파서, 조문 추출, 모델
+  cli/        Typer 명령어, Rich 출력
 script/
-  klaw          - 에이전트/사용자 진입점
-tests/          - 단위 테스트 (fixture 기반)
-SKILL.md        - 에이전트 사용 가이드
+  klaw        진입점 (uv sync 자동 처리)
+tests/
+  fixtures/   HTML 픽스처 (오프라인 단위 테스트)
+docs/         기술 문서 및 실패 사례 연구
+SKILL.md      에이전트용 사용 가이드
 ```
 
-## Commands
-
-| 명령어 | 설명 |
-|--------|------|
-| `klaw search <query>` | 법령 검색 |
-| `klaw show <법령명>` | 법령 조문 목록 |
-| `klaw article <법령명> <조문번호>` | 특정 조문 조회 |
-| `klaw text <법령명>` | 법령 전문 |
-
-모든 명령에 `--json` 플래그로 JSON 출력 가능.
-
-## Development Workflow
+## 개발
 
 ```bash
-make check   # lint + test
-make fmt     # 포맷
+make test        # 단위 테스트
+make test-live   # 통합 테스트 (네트워크 필요)
+make lint        # ruff 린트
+make check       # lint + test
+make fmt         # 포맷
 ```
 
-## License
+## 문서
+
+| 문서 | 내용 |
+|------|------|
+| [`SKILL.md`](SKILL.md) | LLM 에이전트 사용 가이드 |
+| [`docs/failure-case-study.md`](docs/failure-case-study.md) | 개발 과정 실패 사례 강의 |
+| [`docs/technical-deep-dive.md`](docs/technical-deep-dive.md) | 핵심 기술 및 아키텍처 강의 |
+
+## 라이선스
 
 MIT
