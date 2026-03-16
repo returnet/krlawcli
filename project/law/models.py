@@ -1,4 +1,11 @@
 from dataclasses import dataclass, field
+from enum import Enum
+
+
+class SearchSection(str, Enum):
+    LAW_NAME = "lawNm"       # 법령명
+    ARTICLE_BODY = "joBody"  # 조문내용
+    ARTICLE_TITLE = "joTtl"  # 조문제목
 
 
 @dataclass
@@ -12,6 +19,50 @@ class SearchResult:
             "law_name": self.law_name,
             "lsi_seq": self.lsi_seq,
             "law_type": self.law_type,
+        }
+
+
+@dataclass
+class ArticleMatch:
+    article_number: str   # "제2조"
+    article_title: str    # "정의"
+
+    def to_dict(self) -> dict:
+        return {
+            "article_number": self.article_number,
+            "article_title": self.article_title,
+        }
+
+
+@dataclass
+class ArticleSearchResult:
+    law_name: str
+    lsi_seq: str
+    law_type: str
+    matched_articles: list[ArticleMatch]
+
+    def to_dict(self) -> dict:
+        return {
+            "law_name": self.law_name,
+            "lsi_seq": self.lsi_seq,
+            "law_type": self.law_type,
+            "matched_articles": [a.to_dict() for a in self.matched_articles],
+        }
+
+
+@dataclass
+class SearchResponse:
+    results: list  # list[SearchResult] or list[ArticleSearchResult]
+    total_count: int
+    page: int
+    has_next: bool
+
+    def to_dict(self) -> dict:
+        return {
+            "results": [r.to_dict() for r in self.results],
+            "total_count": self.total_count,
+            "page": self.page,
+            "has_next": self.has_next,
         }
 
 

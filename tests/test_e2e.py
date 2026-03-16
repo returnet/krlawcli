@@ -27,5 +27,5 @@ def test_script_klaw_search_json():
     )
     assert result.returncode == 0
     data = json.loads(result.stdout)
-    assert isinstance(data, list)
-    assert any("형법" in item.get("law_name", "") for item in data)
+    assert "results" in data
+    assert any("형법" in item.get("law_name", "") for item in data["results"])

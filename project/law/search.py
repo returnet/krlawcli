@@ -5,7 +5,13 @@ import time
 from selectolax.parser import HTMLParser
 
 from project.core.http_client import HttpClient
-from project.law.models import SearchResult
+from project.law.models import (
+    ArticleMatch,
+    ArticleSearchResult,
+    SearchResponse,
+    SearchResult,
+    SearchSection,
+)
 
 # Step 1: GET to establish JSESSIONID
 _SEARCH_PAGE_URL = "https://www.law.go.kr/LSW/lsSc.do"
@@ -13,12 +19,17 @@ _SEARCH_PAGE_URL = "https://www.law.go.kr/LSW/lsSc.do"
 _SEARCH_LIST_URL = "https://www.law.go.kr/LSW/lsScListR.do"
 _SEARCH_LIST_PARAMS = {"menuId": "1", "subMenuId": "15", "tabMenuId": "81"}
 _LAW_GO_KR_DOMAIN = "www.law.go.kr"
+_PAGE_SIZE = 20
 
 
 def search_laws(
-    query: str, client: HttpClient, max_results: int = 20
-) -> list[SearchResult]:
-    """law.go.kr에서 법령 검색 후 SearchResult 목록 반환."""
+    query: str,
+    client: HttpClient,
+    max_results: int = 20,
+    section: SearchSection = SearchSection.LAW_NAME,
+    page: int = 1,
+) -> SearchResponse:
+    """law.go.kr에서 법령 검색 후 SearchResponse 반환."""
     # Step 1: GET to establish JSESSIONID cookie
     client.get(
         _SEARCH_PAGE_URL, params={"query": query, "menuId": "1"}, use_cache=False
@@ -31,26 +42,59 @@ def search_laws(
     client.set_cookie("PCID", pcid, domain=_LAW_GO_KR_DOMAIN)
 
     # Step 3: POST AJAX endpoint that returns actual HTML fragment
+    outmax = min(max_results, 100)
+    base_data = {
+        "q": query,
+        "outmax": str(outmax),
+        "pg": str(page),
+        "section": section.value,
+        "lsiSeq": "0",
+    }
+
+    if section == SearchSection.LAW_NAME:
+        base_data.update({"p18": "0", "p19": "1,3", "lsType": "null", "p9": "2,4"})
+    else:
+        base_data.update({"p2": "2,3", "lsAstMode": "1"})
+
     html = client.post(
         _SEARCH_LIST_URL,
         params=_SEARCH_LIST_PARAMS,
-        data={
-            "q": query,
-            "outmax": str(max_results * 3),  # over-fetch to allow dedup
-            "p18": "0",
-            "p19": "1,3",
-            "pg": "1",
-            "lsType": "null",
-            "section": "lawNm",
-            "lsiSeq": "0",
-            "p9": "2,4",
-        },
+        data=base_data,
         headers={"X-Requested-With": "XMLHttpRequest"},
     )
-    return _parse_search_results(html)[:max_results]
+
+    total_count = _parse_total_count(html)
+
+    if section == SearchSection.LAW_NAME:
+        results = _parse_law_name_results(html)[:max_results]
+    else:
+        results = _parse_article_search_results(html)[:max_results]
+
+    page_size = outmax
+    has_next = (page * page_size) < total_count
+
+    return SearchResponse(
+        results=results,
+        total_count=total_count,
+        page=page,
+        has_next=has_next,
+    )
 
 
-def _parse_search_results(html: str) -> list[SearchResult]:
+def _parse_total_count(html: str) -> int:
+    """#readNumDiv strong에서 총 건수 추출."""
+    tree = HTMLParser(html)
+    strong = tree.css_first("#readNumDiv strong")
+    if not strong:
+        return 0
+    text = strong.text(strip=True).replace(",", "")
+    try:
+        return int(text)
+    except ValueError:
+        return 0
+
+
+def _parse_law_name_results(html: str) -> list[SearchResult]:
     tree = HTMLParser(html)
     results = []
 
@@ -67,13 +111,15 @@ def _parse_search_results(html: str) -> list[SearchResult]:
         if not lsi_seq:
             continue
 
-        # 법령명: strong.tbl_tx_type 우선, 없으면 title 속성 첫 줄
-        name_el = item.css_first("strong.tbl_tx_type")
-        if name_el:
-            law_name = name_el.text(strip=True)
-        else:
-            title = a.attributes.get("title", "")
-            law_name = title.split("\n")[0].strip()
+        # 법령명: title 속성에 전체 이름이 있으므로 우선 사용
+        # (strong.tbl_tx_type은 검색 키워드 일치 부분만 포함 — 군형법 → "형법" 오추출)
+        title = a.attributes.get("title", "")
+        law_name = title.split("\n")[0].strip()
+        if not law_name:
+            # fallback: span.tx에서 번호 제거한 전체 텍스트
+            tx = item.css_first("span.tx")
+            if tx:
+                law_name = re.sub(r"^\d+\.\s*", "", tx.text(strip=True))
 
         if not law_name:
             continue
@@ -89,7 +135,78 @@ def _parse_search_results(html: str) -> list[SearchResult]:
     return results
 
 
+def _parse_article_search_results(html: str) -> list[ArticleSearchResult]:
+    """joBody/joTtl 검색 결과 HTML 파싱."""
+    tree = HTMLParser(html)
+    results = []
+
+    items = tree.css("li.left_li")
+
+    for item in items:
+        # fLsListView에서 lsiSeq (2번째 인자) 추출
+        a = item.css_first("a[onclick*='fLsListView']")
+        if not a:
+            continue
+
+        onclick = a.attributes.get("onclick", "")
+        lsi_seq = _extract_lsi_seq_from_flslistview(onclick)
+        if not lsi_seq:
+            continue
+
+        # 법령명: title 속성 첫 줄만 사용 (이후 줄은 시행일/법률번호 정보)
+        law_name = a.attributes.get("title", "").split("\n")[0].strip()
+        if not law_name:
+            tx = item.css_first("span.tx")
+            if tx:
+                law_name = re.sub(r"^\d+\.\s*", "", tx.text(strip=True))
+        if not law_name:
+            continue
+
+        # 매칭된 조문 목록
+        matched_articles: list[ArticleMatch] = []
+        for dd_a in item.css("dl.dep02 dd a"):
+            raw = dd_a.text(strip=True)
+            article_number, article_title = _parse_article_text(raw)
+            if article_number:
+                matched_articles.append(
+                    ArticleMatch(
+                        article_number=article_number,
+                        article_title=article_title,
+                    )
+                )
+
+        results.append(
+            ArticleSearchResult(
+                law_name=law_name,
+                lsi_seq=lsi_seq,
+                law_type="법령",
+                matched_articles=matched_articles,
+            )
+        )
+
+    return results
+
+
+def _parse_article_text(text: str) -> tuple[str, str]:
+    """'1. 제2조 정의' 또는 '1. 제2조(정의)' → ('제2조', '정의')."""
+    clean = re.sub(r"^\d+\.\s*", "", text.strip())
+    m = re.match(r"(제\d+조(?:의\d+)?)\s*[\(（]?\s*(.*?)[\)）]?\s*$", clean)
+    if m:
+        article_number = m.group(1)
+        article_title = m.group(2).strip().strip("()（）")
+        return article_number, article_title
+    return "", ""
+
+
 def _extract_lsi_seq_from_lsview(onclick: str) -> str:
     """lsViewWideAll('284025', ...) 에서 첫 번째 인자(lsiSeq) 추출."""
     match = re.search(r"lsViewWideAll\s*\(\s*['\"](\d+)['\"]", onclick)
+    return match.group(1) if match else ""
+
+
+def _extract_lsi_seq_from_flslistview(onclick: str) -> str:
+    """fLsListView('id', 'LSISEQ', ...) 에서 두 번째 인자(lsiSeq) 추출."""
+    match = re.search(
+        r"fLsListView\s*\(\s*['\"][^'\"]*['\"]\s*,\s*['\"](\d+)['\"]", onclick
+    )
     return match.group(1) if match else ""

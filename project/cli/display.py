@@ -4,12 +4,19 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from project.law.models import Article, LawInfo, SearchResult
+from project.law.models import (
+    Article,
+    ArticleSearchResult,
+    LawInfo,
+    SearchResponse,
+    SearchResult,
+)
 
 console = Console()
 
 
-def display_search_results(results: list[SearchResult]) -> None:
+def display_search_results(response: SearchResponse) -> None:
+    results: list[SearchResult] = response.results
     if not results:
         console.print("[yellow]검색 결과가 없습니다.[/yellow]")
         return
@@ -20,6 +27,30 @@ def display_search_results(results: list[SearchResult]) -> None:
     for r in results:
         table.add_row(r.law_name, r.law_type, r.lsi_seq)
     console.print(table)
+    _print_pagination_footer(response)
+
+
+def display_article_search_results(response: SearchResponse) -> None:
+    results: list[ArticleSearchResult] = response.results
+    if not results:
+        console.print("[yellow]검색 결과가 없습니다.[/yellow]")
+        return
+    for r in results:
+        articles_text = "\n".join(
+            f"  [cyan]{m.article_number}[/cyan]"
+            + (f" [bold]{m.article_title}[/bold]" if m.article_title else "")
+            for m in r.matched_articles
+        )
+        header = f"[bold]{r.law_name}[/bold]  [dim](lsiSeq: {r.lsi_seq})[/dim]"
+        console.print(Panel(articles_text or "(매칭 조문 없음)", title=header))
+    _print_pagination_footer(response)
+
+
+def _print_pagination_footer(response: SearchResponse) -> None:
+    parts = [f"[dim]총 {response.total_count}건 | 페이지 {response.page}[/dim]"]
+    if response.has_next:
+        parts.append("[dim]다음 페이지: --page 옵션 사용[/dim]")
+    console.print("  ".join(parts))
 
 
 def display_law_info(info: LawInfo) -> None:

@@ -4,6 +4,7 @@ import typer
 
 from project.cli.display import (
     display_article,
+    display_article_search_results,
     display_full_text,
     display_json,
     display_law_info,
@@ -12,12 +13,19 @@ from project.cli.display import (
 from project.core.cache import Cache
 from project.core.http_client import HttpClient
 from project.law.article import fetch_article
+from project.law.models import ArticleSearchResult, SearchSection
 from project.law.parser import fetch_law_info
 from project.law.resolver import resolve_lsi_seq
 from project.law.search import search_laws
 
 _JsonFlag = Annotated[bool, typer.Option("--json", help="JSON 형식으로 출력")]
 _NoCache = Annotated[bool, typer.Option("--no-cache", help="캐시 무시")]
+
+_SECTION_MAP = {
+    "name": SearchSection.LAW_NAME,
+    "body": SearchSection.ARTICLE_BODY,
+    "title": SearchSection.ARTICLE_TITLE,
+}
 
 
 def _make_client(no_cache: bool = False) -> HttpClient:
@@ -30,14 +38,28 @@ def search_command(
     json_output: _JsonFlag = False,
     no_cache: _NoCache = False,
     max_results: Annotated[int, typer.Option("--max", help="최대 결과 수")] = 20,
+    section_str: Annotated[
+        str,
+        typer.Option(
+            "--section",
+            "-s",
+            help="검색 범위: name(법령명) | body(조문내용) | title(조문제목)",
+        ),
+    ] = "name",
+    page: Annotated[int, typer.Option("--page", "-p", help="페이지 번호")] = 1,
 ) -> None:
     """법령 검색."""
+    section = _SECTION_MAP.get(section_str, SearchSection.LAW_NAME)
     client = _make_client(no_cache)
-    results = search_laws(query, client, max_results=max_results)
+    response = search_laws(
+        query, client, max_results=max_results, section=section, page=page
+    )
     if json_output:
-        display_json([r.to_dict() for r in results])
+        display_json(response.to_dict())
+    elif response.results and isinstance(response.results[0], ArticleSearchResult):
+        display_article_search_results(response)
     else:
-        display_search_results(results)
+        display_search_results(response)
 
 
 def show_command(

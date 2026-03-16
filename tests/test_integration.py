@@ -13,9 +13,9 @@ from project.law.search import search_laws
 @pytest.mark.live
 def test_search_laws_live():
     client = HttpClient()
-    results = search_laws("형법", client, max_results=5)
-    assert len(results) > 0
-    assert any("형법" in r.law_name for r in results)
+    response = search_laws("형법", client, max_results=5)
+    assert len(response.results) > 0
+    assert any("형법" in r.law_name for r in response.results)
 
 
 @pytest.mark.live

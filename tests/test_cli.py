@@ -4,16 +4,49 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from project.cli.main import app
-from project.law.models import Article, LawInfo, SearchResult
+from project.law.models import (
+    Article,
+    ArticleMatch,
+    ArticleSearchResult,
+    LawInfo,
+    SearchResponse,
+    SearchResult,
+)
 
 runner = CliRunner()
 
 
-def _mock_search_results():
-    return [
-        SearchResult(law_name="형법", lsi_seq="61603", law_type="법률"),
-        SearchResult(law_name="형사소송법", lsi_seq="12345", law_type="법률"),
-    ]
+def _mock_search_response():
+    return SearchResponse(
+        results=[
+            SearchResult(law_name="형법", lsi_seq="61603", law_type="법률"),
+            SearchResult(law_name="형사소송법", lsi_seq="12345", law_type="법률"),
+        ],
+        total_count=2,
+        page=1,
+        has_next=False,
+    )
+
+
+def _mock_article_search_response():
+    return SearchResponse(
+        results=[
+            ArticleSearchResult(
+                law_name="형법",
+                lsi_seq="284025",
+                law_type="법령",
+                matched_articles=[
+                    ArticleMatch(
+                        article_number="제250조",
+                        article_title="살인, 존속살해",
+                    ),
+                ],
+            ),
+        ],
+        total_count=101,
+        page=1,
+        has_next=True,
+    )
 
 
 def _mock_law_info():
@@ -42,19 +75,65 @@ def test_help():
 
 
 def test_search_command_json():
-    with patch("project.cli.commands.search_laws", return_value=_mock_search_results()):
+    with patch(
+        "project.cli.commands.search_laws", return_value=_mock_search_response()
+    ):
         result = runner.invoke(app, ["search", "형법", "--json"])
     assert result.exit_code == 0
     data = json.loads(result.output)
-    assert isinstance(data, list)
-    assert data[0]["law_name"] == "형법"
+    assert "results" in data
+    assert data["results"][0]["law_name"] == "형법"
 
 
 def test_search_command_human():
-    with patch("project.cli.commands.search_laws", return_value=_mock_search_results()):
+    with patch(
+        "project.cli.commands.search_laws", return_value=_mock_search_response()
+    ):
         result = runner.invoke(app, ["search", "형법"])
     assert result.exit_code == 0
     assert "형법" in result.output
+
+
+def test_search_command_section_body():
+    with patch(
+        "project.cli.commands.search_laws",
+        return_value=_mock_article_search_response(),
+    ):
+        result = runner.invoke(app, ["search", "살인", "-s", "body"])
+    assert result.exit_code == 0
+    assert "형법" in result.output
+
+
+def test_search_command_section_body_json():
+    with patch(
+        "project.cli.commands.search_laws",
+        return_value=_mock_article_search_response(),
+    ):
+        result = runner.invoke(app, ["search", "살인", "-s", "body", "--json"])
+    assert result.exit_code == 0
+    data = json.loads(result.output)
+    assert data["total_count"] == 101
+    assert data["has_next"] is True
+    assert data["results"][0]["law_name"] == "형법"
+    assert data["results"][0]["matched_articles"][0]["article_number"] == "제250조"
+
+
+def test_search_command_page_option():
+    with patch(
+        "project.cli.commands.search_laws", return_value=_mock_search_response()
+    ) as mock:
+        result = runner.invoke(app, ["search", "형법", "--page", "2"])
+    assert result.exit_code == 0
+    _, kwargs = mock.call_args
+    assert kwargs.get("page") == 2
+
+
+def test_search_command_pagination_footer():
+    response = _mock_article_search_response()  # has_next=True
+    with patch("project.cli.commands.search_laws", return_value=response):
+        result = runner.invoke(app, ["search", "살인", "-s", "body"])
+    assert result.exit_code == 0
+    assert "101" in result.output  # total_count shown
 
 
 def test_show_command_json():
@@ -94,7 +173,8 @@ def test_text_command_json():
 
 
 def test_search_command_no_results():
-    with patch("project.cli.commands.search_laws", return_value=[]):
+    empty = SearchResponse(results=[], total_count=0, page=1, has_next=False)
+    with patch("project.cli.commands.search_laws", return_value=empty):
         result = runner.invoke(app, ["search", "존재하지않는법령"])
     assert result.exit_code == 0
 
@@ -102,3 +182,5 @@ def test_search_command_no_results():
 def test_search_command_help():
     result = runner.invoke(app, ["search", "--help"])
     assert result.exit_code == 0
+    assert "--section" in result.output or "-s" in result.output
+    assert "--page" in result.output or "-p" in result.output
