@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+PROJECT_DIR="$ROOT_DIR/project"
 if [ ! -d "$PROJECT_DIR/.venv" ]; then
     (cd "$PROJECT_DIR" && uv sync --quiet)
 fi

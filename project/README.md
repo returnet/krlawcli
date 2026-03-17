@@ -118,11 +118,11 @@ project/
   core/       HTTP 클라이언트, 파일 캐시
   law/        검색, 파서, 조문 추출, 모델
   cli/        Typer 명령어, Rich 출력
+  tests/      단위·통합·E2E 테스트
+    fixtures/ HTML 픽스처 (오프라인 단위 테스트)
+  docs/       기술 문서 및 실패 사례 연구
 script/
   klaw        진입점 (uv sync 자동 처리)
-tests/
-  fixtures/   HTML 픽스처 (오프라인 단위 테스트)
-docs/         기술 문서 및 실패 사례 연구
 SKILL.md      에이전트용 사용 가이드
 ```
 
@@ -140,7 +140,7 @@ make fmt         # 포맷
 
 | 문서 | 내용 |
 |------|------|
-| [`SKILL.md`](SKILL.md) | LLM 에이전트 사용 가이드 |
+| [`SKILL.md`](../SKILL.md) | LLM 에이전트 사용 가이드 |
 | [`docs/failure-case-study.md`](docs/failure-case-study.md) | 개발 과정 실패 사례 강의 |
 | [`docs/technical-deep-dive.md`](docs/technical-deep-dive.md) | 핵심 기술 및 아키텍처 강의 |
 

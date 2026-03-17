@@ -4,16 +4,16 @@ install:
 	uv sync
 
 test:
-	uv run python -m pytest project/tests/ -v -m "not live"
+	uv run python -m pytest tests/ -v -m "not live"
 
 test-live:
-	uv run python -m pytest project/tests/ -v -m live
+	uv run python -m pytest tests/ -v -m live
 
 lint:
-	uv run ruff check project/
+	uv run ruff check .
 
 fmt:
-	uv run ruff format project/
+	uv run ruff format .
 
 check: lint test
 
