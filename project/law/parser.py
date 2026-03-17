@@ -1,13 +1,15 @@
 import re
+import time
 
 from selectolax.parser import HTMLParser
 
-from project.core.exceptions import ParseError
+from project.core.exceptions import NetworkError, ParseError
 from project.core.http_client import HttpClient
 from project.law.models import Article, LawInfo
 
 _LAW_INFO_URL = "https://www.law.go.kr/LSW/lsInfoP.do"
 _LAW_BODY_URL = "https://www.law.go.kr/LSW/lsInfoR.do"
+_BODY_RETRY_DELAYS = [2, 5, 10]
 
 
 def fetch_law_info(lsi_seq: str, client: HttpClient) -> LawInfo:
@@ -18,14 +20,13 @@ def fetch_law_info(lsi_seq: str, client: HttpClient) -> LawInfo:
     )
     meta = _extract_meta(meta_html, lsi_seq)
 
-    # Step 2: POST body endpoint to get actual article content
-    body_html = client.post(_LAW_BODY_URL, data={
+    post_data = {
         "lsiSeq": lsi_seq,
         "lsId": meta["lsId"],
         "lsNm": meta["lsNm"],
         "ancYd": meta["ancYd"],
         "ancNo": meta["ancNo"],
-        "efYd": meta["ancYd"],
+        "efYd": meta["efYd"],
         "chrClsCd": meta["chrClsCd"],
         "ancYnChk": "0",
         "efYn": "Y",
@@ -36,8 +37,27 @@ def fetch_law_info(lsi_seq: str, client: HttpClient) -> LawInfo:
         "joChgYn": "",
         "nwJoYnInfo": "Y",
         "updateMode": "lsBdy",
-    })
+    }
+
+    # Step 2: POST body endpoint — retry on server error page
+    for attempt, delay in enumerate([0] + _BODY_RETRY_DELAYS):
+        if delay:
+            time.sleep(delay)
+        body_html = client.post(_LAW_BODY_URL, data=post_data)
+        if not _is_error_page(body_html):
+            break
+        if attempt == len(_BODY_RETRY_DELAYS):
+            raise NetworkError(
+                f"서버 과부하로 법령 본문을 가져올 수 없습니다. lsiSeq={lsi_seq}. "
+                "잠시 후 다시 시도하세요."
+            )
+
     return parse_law_html(body_html, lsi_seq, law_name=meta["lsNm"])
+
+
+def _is_error_page(html: str) -> bool:
+    """서버 과부하 에러 페이지(#error500) 여부 확인."""
+    return HTMLParser(html).css_first("#error500") is not None
 
 
 def _extract_meta(html: str, lsi_seq: str) -> dict:
@@ -54,16 +74,28 @@ def _extract_meta(html: str, lsi_seq: str) -> dict:
         v = el.attributes.get("value") or ""
         return v if v != "None" else ""
 
+    anc_yd = _val("ancYd")
     meta = {
         "lsId": _val("lsId"),
         "lsNm": _val("lsNm"),
-        "ancYd": _val("ancYd"),
+        "ancYd": anc_yd,
         "ancNo": _val("ancNo"),
         "chrClsCd": _val("lsBdyChrCls") or _val("chrClsCd"),
+        # efYd는 lsPopViewAll2() JS 호출 4번째 인자에서 추출; 없으면 ancYd 사용
+        "efYd": _extract_ef_yd(html, anc_yd),
     }
     if not meta["lsId"]:
         raise ParseError(f"법령 메타 정보를 찾을 수 없습니다. lsiSeq={lsi_seq}")
     return meta
+
+
+def _extract_ef_yd(html: str, fallback: str) -> str:
+    """lsPopViewAll2(lsiSeq, joNo, joBrNo, efYd, ...) 4번째 인자를 추출."""
+    match = re.search(
+        r"lsPopViewAll2\s*\(\s*'[0-9]+'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'([0-9]{8})'",
+        html,
+    )
+    return match.group(1) if match else fallback
 
 
 def parse_law_html(html: str, lsi_seq: str, law_name: str = "") -> LawInfo:
@@ -144,7 +176,7 @@ def _parse_label(label: str) -> tuple[str, str]:
 def _extract_article_text(lawcon: object) -> str:
     """lawcon div에서 조문 본문 텍스트 추출."""
     lines = []
-    for p in lawcon.css("p.pty1_p4, p.pty1_de2_1, p.pty1_de2"):
+    for p in lawcon.css("p.pty1_p4, p.pty1_de2_1, p.pty1_de2, p.pty1_de2h"):
         # sfon(개정이력) 클래스는 제외
         sfon = p.css_first("span.sfon")
         if sfon:
