@@ -225,3 +225,7 @@ dist/
 
 # uv
 .venv/
+
+# Claude Code — local IDE settings (CLAUDE.md는 의도적으로 커밋)
+.claude/settings.json
+.claude/settings.local.json
