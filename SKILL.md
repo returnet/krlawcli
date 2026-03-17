@@ -11,35 +11,11 @@ description: >
 
 ---
 
-## 설치 위치
-
-이 스킬은 아래 경로에 디렉토리 통째로 복사하여 사용한다.
-
-| 도구 | 스킬 디렉토리 |
-|------|--------------|
-| Claude Code | `~/.claude/skills/klaw/` |
-| Codex | `~/.codex/skills/klaw/` |
-| opencode | `~/.config/opencode/skills/klaw/` |
-
-어느 도구든 추가 설정 없이 디렉토리를 복사하면 바로 작동한다.
-
----
-
 ## 실행 방법
-
-```bash
-# 스킬 디렉토리에서 실행 (Codex / opencode)
-./script/klaw <명령어> [옵션]
-
-# Claude Code — $CLAUDE_SKILL_DIR 환경변수 사용
-$CLAUDE_SKILL_DIR/script/klaw <명령어> [옵션]
-```
 
 처음 실행 시 의존성을 자동 설치한다. **항상 `--json` 플래그를 붙여라.**
 
 이 문서의 모든 예시는 `script/klaw`로 표기한다.
-- **Claude Code**: `script/klaw` → `$CLAUDE_SKILL_DIR/script/klaw`
-- **Codex / opencode**: `script/klaw` → `./script/klaw` (CWD = 스킬 루트)
 
 ---
 
