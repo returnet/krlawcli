@@ -348,6 +348,155 @@ for result in results:  # list처럼 순회
 
 ---
 
+---
+
+## 8. "ancYd를 efYd로 쓰면 되겠지" — 공포일과 시행일의 차이
+
+### 문제
+
+일부 법령(예: 식품 등의 표시·광고에 관한 법률)에서 `show` 명령이 항상 `articles: []`를 반환하고,
+`article` 명령이 종료코드 3으로 실패했다. 다른 법령(형법 등)은 정상 동작하는데 특정 법령만 실패했다.
+
+```bash
+script/klaw show "식품 등의 표시ㆍ광고에 관한 법률" --json
+# {"law_name": "...", "lsiSeq": "...", "articles": []}  ← 빈 결과
+```
+
+### 원인
+
+`fetch_law_info`에서 `lsInfoR.do` POST 데이터를 구성할 때 `efYd`를 `ancYd`(공포일)와 동일하게 설정했다.
+
+```python
+# 버그 있는 코드
+post_data = {
+    "ancYd": meta["ancYd"],   # 예: "20250318"
+    "efYd": meta["ancYd"],    # ← ancYd를 그대로 사용 (잘못됨)
+    ...
+}
+```
+
+그런데 법률은 공포 즉시 시행되지 않는 경우가 많다. 예를 들어:
+
+- **공포일(ancYd)**: 2025-03-18
+- **시행일(efYd)**: 2025-09-19
+
+서버는 `efYd`가 틀리면 HTTP 200으로 응답하되, 본문 대신 `#error500` 에러 페이지를 반환한다.
+파서는 `#error500`을 감지하지 못하고 조문이 없는 것으로 처리해 빈 배열을 반환했다.
+
+이 버그가 형법에서는 발생하지 않은 이유: 형법처럼 공포일과 시행일이 같은 법령은 우연히 올바른 `efYd`가 전달됐다.
+
+### 디버깅 과정
+
+```python
+# 에러 페이지 감지
+body_html = client.post(_LAW_BODY_URL, data=post_data)
+tree = HTMLParser(body_html)
+print(tree.css_first("#error500") is not None)  # True — 빈 조문의 원인!
+```
+
+`#error500` div가 있으면 서버가 과부하/파라미터 오류 페이지를 반환한 것이다.
+
+실제 `efYd`는 메타 HTML의 JavaScript 호출에서 찾을 수 있었다.
+
+```javascript
+// lsInfoP.do HTML 안에 있는 JS
+lsPopViewAll2('269957', '', '', '20250919', 'Y', '', '010202', '0');
+//                               ↑ 4번째 인자가 efYd (시행일)
+```
+
+### 해결
+
+메타 HTML에서 `lsPopViewAll2()` 4번째 인자를 정규식으로 추출한다.
+없으면 `ancYd`를 폴백으로 사용한다.
+
+```python
+def _extract_ef_yd(html: str, fallback: str) -> str:
+    match = re.search(
+        r"lsPopViewAll2\s*\(\s*'[0-9]+'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'([0-9]{8})'",
+        html,
+    )
+    return match.group(1) if match else fallback
+```
+
+추가로 `_is_error_page()` 함수와 재시도 로직을 추가해, 서버 과부하로 에러 페이지가 반환될 때
+자동으로 재시도하도록 했다.
+
+```python
+for attempt, delay in enumerate([0] + _BODY_RETRY_DELAYS):
+    if delay:
+        time.sleep(delay)
+    body_html = client.post(_LAW_BODY_URL, data=post_data)
+    if not _is_error_page(body_html):
+        break
+    if attempt == len(_BODY_RETRY_DELAYS):
+        raise NetworkError("서버 과부하로 법령 본문을 가져올 수 없습니다. 잠시 후 다시 시도하세요.")
+```
+
+### 교훈
+
+> "같은 엔드포인트가 같은 법령에서는 잘 되는데 특정 법령만 실패"하면, 파라미터 중 하나가
+> 법령마다 다른 값을 가져야 할 가능성이 높다.
+>
+> HTTP 200 응답도 항상 성공을 의미하지 않는다. 서버는 에러를 HTTP 상태 코드 대신
+> 본문(body)에 담아 200으로 반환하는 경우가 있다. 파서에 "에러 페이지 감지" 로직을 추가하라.
+
+---
+
+## 9. "p.pty1_p4만 있으면 조문 전체를 뽑겠지" — 숨겨진 CSS 클래스
+
+### 문제
+
+`article` 명령이 조문 본문을 반환하는데, "다음 각 호의 어느 하나에 해당하는 자는 ... 에 처한다." 로
+끝나고 구체적인 각 호 목록이 모두 빠져 있었다.
+
+```bash
+script/klaw article "사료관리법" 제34조 --json
+# "text": "다음 각 호의 어느 하나에 해당하는 자는 1년 이하의 징역 ... 에 처한다."
+# 각 호 목록이 없음!
+```
+
+### 원인
+
+`_extract_article_text`가 파싱하는 CSS 클래스가 불완전했다.
+
+```python
+# 버그: p.pty1_de2h 누락
+for p in lawcon.css("p.pty1_p4, p.pty1_de2_1, p.pty1_de2"):
+    ...
+```
+
+실제 HTML을 확인해보니 각 호 항목들은 `p.pty1_de2h` 클래스를 사용하고 있었다.
+
+```html
+<!-- 조문 본문: p.pty1_p4 -->
+<p class="pty1_p4">다음 각 호의 어느 하나에 해당하는 자는 ...</p>
+<!-- 각 호 목록: p.pty1_de2h (누락되어 있었음) -->
+<p class="pty1_de2h">1.제13조제1항을 위반하여 ...</p>
+<p class="pty1_de2h">2.제13조제2항을 위반하여 ...</p>
+```
+
+### 해결
+
+셀렉터에 `p.pty1_de2h` 추가.
+
+```python
+for p in lawcon.css("p.pty1_p4, p.pty1_de2_1, p.pty1_de2, p.pty1_de2h"):
+    ...
+```
+
+### 교훈
+
+> HTML 구조를 직접 확인하지 않고 "이 클래스면 충분하겠지"라고 가정하지 마라.
+> 법령 HTML은 조문 유형(본문, 항, 호, 목)에 따라 CSS 클래스가 다르다.
+> 특정 조문의 본문이 잘려 보이면 즉시 해당 pgroup의 `<p>` 태그 클래스를 전수 출력해보라.
+>
+> ```python
+> for p in pgroup.css("p"):
+>     print(p.attributes.get("class"), p.text(strip=True)[:60])
+> ```
+
+---
+
 ## 요약: 반복되는 패턴
 
 | 실패 유형 | 본질 | 예방법 |
@@ -359,3 +508,5 @@ for result in results:  # list처럼 순회
 | JS 함수 인자 순서 오파악 | 함수 시그니처 미확인 | 브라우저 콘솔에서 함수 정의 확인 |
 | 숨겨진 DOM 요소 | CSS 셀렉터 추측 | HTML 파일 저장 후 브라우저로 검색 |
 | 인터페이스 변경 미전파 | 호출 지점 부분 수정 | grep으로 전수 조사 + 테스트 |
+| 공포일/시행일 혼동 | `ancYd`를 `efYd`로 오사용 | JS 호출 4번째 인자 추출; HTTP 200도 에러일 수 있음 |
+| CSS 클래스 불완전 | 조문 구조별 클래스 미파악 | pgroup 내 `<p>` 태그 클래스 전수 출력 |

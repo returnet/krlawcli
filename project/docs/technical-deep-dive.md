@@ -394,7 +394,105 @@ commands.py → search_laws(query, client)
 
 ---
 
-## 11. 픽스처 기반 오프라인 파서 테스트
+## 11. 애플리케이션 레벨 에러 감지 (Application-Level Error Detection)
+
+### 문제
+
+law.go.kr는 파라미터가 잘못되거나 서버가 과부하 상태일 때 HTTP 상태 코드 500이 아닌
+**HTTP 200**으로 응답하면서 본문에 에러 HTML을 담는다.
+
+```
+HTTP/1.1 200 OK
+Content-Type: text/html
+...
+<div id="error500">현재 사용자가 많아 요청하신 페이지를 정상적으로 제공할 수 없습니다.</div>
+```
+
+`requests`의 `raise_for_status()`는 HTTP 상태 코드만 보므로, 이 에러를 전혀 감지하지 못한다.
+파서도 `#conScroll`이 없으면 그냥 빈 조문 목록을 반환해버렸다.
+
+### 해결 패턴
+
+파서 레이어에서 애플리케이션 레벨 에러를 명시적으로 감지한다.
+
+```python
+def _is_error_page(html: str) -> bool:
+    """서버 과부하 에러 페이지(#error500) 여부 확인."""
+    return HTMLParser(html).css_first("#error500") is not None
+```
+
+POST 결과를 받으면 즉시 에러 페이지인지 확인하고, 에러라면 재시도한다.
+
+```python
+for attempt, delay in enumerate([0] + _BODY_RETRY_DELAYS):
+    if delay:
+        time.sleep(delay)
+    body_html = client.post(_LAW_BODY_URL, data=post_data)
+    if not _is_error_page(body_html):
+        break
+    if attempt == len(_BODY_RETRY_DELAYS):
+        raise NetworkError("서버 과부하로 법령 본문을 가져올 수 없습니다.")
+```
+
+### 설계 포인트
+
+에러 감지를 `HttpClient`가 아닌 `parser.py`에서 하는 이유: `HttpClient`는 HTTP 레이어만 안다.
+"이 HTML이 에러인가"는 도메인 지식(law.go.kr의 에러 페이지 구조)이므로 파서 레이어의 책임이다.
+
+만약 다양한 에러 페이지 패턴이 추가된다면 `_is_error_page`를 독립 모듈로 분리하면 된다.
+
+---
+
+## 12. JavaScript 파라미터 리버스 엔지니어링 (JS Parameter Extraction)
+
+### 문제
+
+`lsInfoR.do` POST에 필요한 `efYd`(시행일)가 hidden input 필드에 없고,
+페이지의 JavaScript 함수 호출 안에만 존재한다.
+
+```javascript
+// lsInfoP.do HTML 내 script 태그
+lsPopViewAll2('269957', '', '', '20250919', 'Y', '', '010202', '0');
+//              lsiSeq   joNo joBrNo  efYd    efYn ...
+```
+
+### 추출 방법
+
+JavaScript 함수 호출을 정규식으로 파싱한다.
+
+```python
+def _extract_ef_yd(html: str, fallback: str) -> str:
+    """lsPopViewAll2(lsiSeq, joNo, joBrNo, efYd, ...) 4번째 인자를 추출."""
+    match = re.search(
+        r"lsPopViewAll2\s*\(\s*'[0-9]+'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'([0-9]{8})'",
+        html,
+    )
+    return match.group(1) if match else fallback
+```
+
+패턴 설계 원칙:
+- 각 인자는 `'[^']*'` 패턴으로 건너뛴다 (길이 무관, 따옴표 이스케이프 없음 가정)
+- 목표 인자(4번째)는 `'([0-9]{8})'`로 정확히 8자리 날짜 형식만 캡처
+- 매칭 실패 시 `ancYd`를 폴백으로 사용 (공포일 = 시행일인 법령은 기존 방식이 맞으므로)
+
+### 적용 패턴
+
+`_extract_meta` 함수에서 hidden input과 JS 호출을 모두 참조한다.
+
+```python
+meta = {
+    "lsId": _val("lsId"),          # hidden input에서
+    "ancYd": _val("ancYd"),        # hidden input에서
+    "efYd": _extract_ef_yd(html, anc_yd),  # JS 호출에서 (폴백: ancYd)
+}
+```
+
+이처럼 서버 HTML에서 데이터를 추출할 때는 **hidden input이 전부가 아니다**.
+JavaScript 변수, 함수 호출 인자, `data-*` 속성 등 다양한 위치를 탐색해야 한다.
+
+---
+
+## 13. 픽스처 기반 오프라인 파서 테스트
 
 ### 개념
 
