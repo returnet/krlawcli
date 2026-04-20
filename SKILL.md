@@ -5,7 +5,7 @@ description: >
   script/klaw 바이너리로 law.go.kr에서 실시간 조회한다.
 ---
 
-# SKILL.md — KLAW: 대한민국 법령 조회 스킬
+# SKILL.md — KRLAWCLI: 대한민국 법령 조회 스킬
 
 이 문서만 읽으면 `script/klaw`로 대한민국 법령과 법조문을 검색·조회할 수 있다.
 
@@ -15,7 +15,7 @@ description: >
 
 처음 실행 시 의존성을 자동 설치한다. **항상 `--json` 플래그를 붙여라.**
 
-이 문서의 모든 예시는 `script/klaw`로 표기한다.
+이 문서의 모든 예시는 `script/klaw`로 표기한다. (SKILL.md 의 위치 기준)
 
 ---
 

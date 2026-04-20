@@ -1,10 +1,10 @@
-# klaw
+# krlawcli
 
 > 대한민국 법령 조회 CLI + LLM 에이전트 스킬 (API 없이 law.go.kr 스크래핑)
 
 ## 개요
 
-`klaw`는 국가법령정보센터(law.go.kr)를 스크래핑하여 법령과 조문을 조회하는 도구다.
+`krlawcli`는 국가법령정보센터(law.go.kr)를 스크래핑하여 법령과 조문을 조회하는 도구다.
 API 키 없이 동작하며, `--json` 출력으로 LLM 에이전트와 통합된다.
 
 ## 요구사항
@@ -28,9 +28,9 @@ script/klaw --help
 
 | 도구 | 경로 |
 |------|------|
-| Claude Code | `~/.claude/skills/klaw/` |
-| Codex | `~/.codex/skills/klaw/` |
-| opencode | `~/.config/opencode/skills/klaw/` |
+| Claude Code | `~/.claude/skills/krlawcli/` |
+| Codex | `~/.codex/skills/krlawcli/` |
+| opencode | `~/.config/opencode/skills/krlawcli/` |
 
 ## 명령어
 
