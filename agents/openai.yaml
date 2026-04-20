@@ -1,0 +1,5 @@
+version: 1
+interface:
+  display_name: KR Law CLI
+  short_description: Search and inspect Korean laws and articles from law.go.kr.
+  default_prompt: Find a Korean law, inspect its articles, and quote the exact statutory text relevant to the question.

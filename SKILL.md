@@ -1,5 +1,5 @@
 ---
-name: klawcli
+name: krlawcli
 description: >
   대한민국 법령·조문 조회. 법령명·처벌 조항·의무 요건을 찾아야 할 때 사용하라.
   script/klaw 바이너리로 law.go.kr에서 실시간 조회한다.
