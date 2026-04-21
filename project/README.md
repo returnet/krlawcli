@@ -24,6 +24,79 @@ script/klaw --help
 uv run klaw --help
 ```
 
+## LLM 에이전트 스킬로 사용
+
+`SKILL.md`를 참조하라. 에이전트가 해당 파일만 읽으면 법령 시멘틱 검색 워크플로우를 수행할 수 있다.
+
+스킬 디렉토리에 이 저장소를 통째로 복사한 뒤, 아래 프롬프트로 각 에이전트에게 설치를 맡길 수 있다.
+
+**Claude Code**
+
+```text
+내 Mac에서 `krlawcli` 스킬 폴더를 찾아 Claude Code 스킬로 등록해줘.
+
+조건:
+- 소스는 `SKILL.md`가 있고 `script/klaw`와 `project/`가 함께 있는 `krlawcli` 폴더여야 해.
+- 먼저 다음 후보 경로를 찾아봐:
+  - ~/.claude/skills
+  - ~/.codex/skills
+  - ~/.agents/skills
+  - ~/.config/opencode/skills
+  - ~/Documents
+  - ~/Desktop
+  - ~/Library/Mobile Documents/com~apple~CloudDocs/Desktop
+- 이미 `krlawcli`가 복사되어 있으면 그 폴더를 소스로 사용해.
+- 설치 대상은 `~/.claude/skills/krlawcli`로 해.
+- 가능하면 심볼릭 링크를 쓰고, 곤란하면 복사해.
+- 이미 설치돼 있으면 중복 생성하지 말고 상태만 점검해.
+- 끝나면 실제 소스 경로, 설치 경로, 수행한 명령, 확인 결과를 짧게 보고해.
+```
+
+**Codex**
+
+```text
+내 Mac에서 `krlawcli` 스킬 폴더를 찾아 Codex 스킬로 등록해줘.
+
+조건:
+- 소스는 `SKILL.md`가 있고 `script/klaw`와 `project/`가 함께 있는 `krlawcli` 폴더여야 해.
+- 먼저 다음 후보 경로를 찾아봐:
+  - ~/.codex/skills
+  - ~/.agents/skills
+  - ~/.claude/skills
+  - ~/.config/opencode/skills
+  - ~/Documents
+  - ~/Desktop
+  - ~/Library/Mobile Documents/com~apple~CloudDocs/Desktop
+- 이미 `krlawcli`가 복사되어 있으면 그 폴더를 소스로 사용해.
+- 설치 대상은 우선 `~/.codex/skills/krlawcli`로 하고, `~/.agents/skills`가 이미 있으면 그 경로도 함께 점검해.
+- 가능하면 심볼릭 링크를 쓰고, 곤란하면 복사해.
+- 이미 설치돼 있으면 중복 생성하지 말고 상태만 점검해.
+- 끝나면 실제 소스 경로, 설치 경로, 수행한 명령, 확인 결과를 짧게 보고해.
+```
+
+**opencode**
+
+```text
+내 Mac에서 `krlawcli` 스킬 폴더를 찾아 opencode에서 인식되도록 등록해줘.
+
+조건:
+- 소스는 `SKILL.md`가 있고 `script/klaw`와 `project/`가 함께 있는 `krlawcli` 폴더여야 해.
+- 먼저 다음 후보 경로를 찾아봐:
+  - ~/.config/opencode/skills
+  - ~/.claude/skills
+  - ~/.codex/skills
+  - ~/.agents/skills
+  - ~/Documents
+  - ~/Desktop
+  - ~/Library/Mobile Documents/com~apple~CloudDocs/Desktop
+- 이미 `krlawcli`가 복사되어 있으면 그 폴더를 소스로 사용해.
+- 설치 대상은 `~/.config/opencode/skills/krlawcli`로 해.
+- 가능하면 심볼릭 링크를 쓰고, 곤란하면 복사해.
+- 그리고 `~/.config/opencode/opencode.json`의 `skills.paths`에 `~/.config/opencode/skills`가 없으면 추가해.
+- 기존 opencode 설정은 보존하고, 필요한 값만 최소 수정해.
+- 끝나면 실제 소스 경로, 설치 경로, 수정한 설정 키, 확인 결과를 짧게 보고해.
+```
+
 ## 명령어
 
 ### search — 법령·조문 검색
