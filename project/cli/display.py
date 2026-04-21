@@ -5,6 +5,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from project.law.models import (
+    Annex,
     Article,
     ArticleSearchResult,
     LawInfo,
@@ -79,6 +80,53 @@ def display_full_text(info: LawInfo) -> None:
     else:
         for article in info.articles:
             _print_article(article)
+
+
+def display_annexes(info: LawInfo) -> None:
+    header = f"[bold]{info.law_name}[/bold]  [dim](lsiSeq: {info.lsi_seq})[/dim]"
+    if not info.annexes:
+        console.print(Panel("(별표 없음)", title=header))
+        return
+
+    table = Table(title=header, show_header=True, header_style="bold blue")
+    table.add_column("구분", style="cyan", no_wrap=True)
+    table.add_column("제목", style="green")
+    table.add_column("파일", style="magenta")
+    table.add_column("seq", style="dim")
+    for annex in info.annexes:
+        files = ", ".join(
+            label
+            for label, url in (
+                ("PDF", annex.pdf_url),
+                ("HWP", annex.hwp_url),
+                ("HWPX", annex.hwpx_url),
+                ("BRF", annex.brf_url),
+            )
+            if url
+        )
+        table.add_row(annex.label, annex.title, files or "-", annex.seq)
+    console.print(table)
+
+
+def display_annex(annex: Annex) -> None:
+    title_line = f"[bold]{annex.label}[/bold]"
+    if annex.title:
+        title_line += f" ({annex.title})"
+
+    body_parts = [annex.text or "(추출 가능한 텍스트 없음)"]
+    links = [
+        ("PDF", annex.pdf_url),
+        ("HWP", annex.hwp_url),
+        ("HWPX", annex.hwpx_url),
+        ("BRF", annex.brf_url),
+        ("공유", annex.share_url),
+    ]
+    link_lines = [f"{label}: {url}" for label, url in links if url]
+    if link_lines:
+        body_parts.append("")
+        body_parts.extend(link_lines)
+
+    console.print(Panel("\n".join(body_parts), title=title_line))
 
 
 def display_json(data: object) -> None:

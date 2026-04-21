@@ -5,6 +5,7 @@
 import pytest
 
 from project.core.http_client import HttpClient
+from project.law.annex import fetch_annex, fetch_annexes
 from project.law.parser import fetch_law_info
 from project.law.resolver import resolve_lsi_seq
 from project.law.search import search_laws
@@ -32,3 +33,22 @@ def test_fetch_law_info_live():
     info = fetch_law_info(lsi_seq, client)
     assert info.law_name
     assert info.lsi_seq == lsi_seq
+
+
+@pytest.mark.live
+def test_fetch_annexes_live():
+    client = HttpClient()
+    info = fetch_annexes("근로기준법", client)
+    assert info.law_name == "근로기준법"
+    assert len(info.annexes) > 0
+    assert any(annex.kind == "별표" for annex in info.annexes)
+
+
+@pytest.mark.live
+def test_fetch_annex_live():
+    client = HttpClient()
+    annex = fetch_annex("근로기준법", "신체장해등급", client)
+    assert annex.kind == "별표"
+    assert "재해보상표" in annex.title
+    assert annex.pdf_url
+    assert "제1급" in annex.text

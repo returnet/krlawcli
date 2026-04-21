@@ -3,6 +3,8 @@ from typing import Annotated
 import typer
 
 from project.cli.display import (
+    display_annex,
+    display_annexes,
     display_article,
     display_article_search_results,
     display_full_text,
@@ -12,6 +14,7 @@ from project.cli.display import (
 )
 from project.core.cache import Cache
 from project.core.http_client import HttpClient
+from project.law.annex import fetch_annex, fetch_annexes
 from project.law.article import fetch_article
 from project.law.models import ArticleSearchResult, SearchSection
 from project.law.parser import fetch_law_info
@@ -111,3 +114,35 @@ def text_command(
         )
     else:
         display_full_text(info)
+
+
+def annex_command(
+    law_name: Annotated[str, typer.Argument(help="법령 이름")],
+    annex_ref: Annotated[
+        str | None,
+        typer.Argument(help="별표 번호/제목/seq", show_default=False),
+    ] = None,
+    json_output: _JsonFlag = False,
+    no_cache: _NoCache = False,
+) -> None:
+    """법령 별표 조회."""
+    client = _make_client(no_cache)
+    if annex_ref:
+        annex = fetch_annex(law_name, annex_ref, client)
+        if json_output:
+            display_json(annex.to_dict())
+        else:
+            display_annex(annex)
+        return
+
+    info = fetch_annexes(law_name, client)
+    if json_output:
+        display_json(
+            {
+                "law_name": info.law_name,
+                "lsiSeq": info.lsi_seq,
+                "annexes": [annex.to_dict() for annex in info.annexes],
+            }
+        )
+    else:
+        display_annexes(info)

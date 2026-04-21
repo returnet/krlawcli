@@ -1,14 +1,16 @@
 import re
 import time
+from urllib.parse import urljoin
 
 from selectolax.parser import HTMLParser
 
 from project.core.exceptions import NetworkError, ParseError
 from project.core.http_client import HttpClient
-from project.law.models import Article, LawInfo
+from project.law.models import Annex, Article, LawInfo
 
 _LAW_INFO_URL = "https://www.law.go.kr/LSW/lsInfoP.do"
 _LAW_BODY_URL = "https://www.law.go.kr/LSW/lsInfoR.do"
+_LAW_BASE_URL = "https://www.law.go.kr/LSW/"
 _BODY_RETRY_DELAYS = [2, 5, 10]
 
 
@@ -105,7 +107,9 @@ def parse_law_html(html: str, lsi_seq: str, law_name: str = "") -> LawInfo:
     if not law_name:
         law_name = _extract_law_name(tree)
     articles = _extract_articles(tree)
+    annexes = _extract_annexes(tree)
     full_text = _extract_full_text(tree)
+    chr_cls_cd = _extract_chr_cls_cd(tree)
 
     if not law_name:
         raise ParseError(f"법령 이름을 파싱할 수 없습니다. lsiSeq={lsi_seq}")
@@ -114,7 +118,9 @@ def parse_law_html(html: str, lsi_seq: str, law_name: str = "") -> LawInfo:
         law_name=law_name,
         lsi_seq=lsi_seq,
         articles=articles,
+        annexes=annexes,
         full_text=full_text,
+        chr_cls_cd=chr_cls_cd,
     )
 
 
@@ -163,6 +169,76 @@ def _extract_articles(tree: HTMLParser) -> list[Article]:
     return articles
 
 
+def _extract_annexes(tree: HTMLParser) -> list[Annex]:
+    annexes = []
+    seen: set[str] = set()
+
+    for cover in tree.css("#conScroll span.pcf_cover"):
+        title_link = None
+        for link in cover.css("a[onclick*='bylInfoDiv']"):
+            text = " ".join(link.text(strip=True).split())
+            if text:
+                title_link = link
+                break
+        if title_link is None:
+            continue
+
+        onclick = title_link.attributes.get("onclick") or ""
+        match = re.search(r"bylInfoDiv\('(\d+)'\)", onclick)
+        if not match:
+            continue
+
+        seq = match.group(1)
+        if seq in seen:
+            continue
+        seen.add(seq)
+
+        raw_title = " ".join(title_link.text(strip=True).split())
+        kind, number, title = _parse_annex_title(raw_title)
+
+        item = cover.parent
+        pdf_url = ""
+        hwp_url = ""
+        hwpx_url = ""
+        brf_url = ""
+        share_url = ""
+
+        if item is not None:
+            for link in cover.css("a[href*='flDownload.do']"):
+                href = link.attributes.get("href") or ""
+                abs_url = urljoin(_LAW_BASE_URL, href)
+                img = link.css_first("img")
+                alt = (img.attributes.get("alt") if img else "") or ""
+                if "flExt=hwpx" in href:
+                    hwpx_url = abs_url
+                elif "PDF" in alt.upper():
+                    pdf_url = abs_url
+                elif "점자" in alt:
+                    brf_url = abs_url
+                else:
+                    hwp_url = abs_url
+
+            textarea = item.css_first("textarea")
+            if textarea:
+                share_url = " ".join(textarea.text(strip=True).split())
+
+        annexes.append(
+            Annex(
+                seq=seq,
+                kind=kind,
+                number=number,
+                title=title,
+                pdf_url=pdf_url,
+                hwp_url=hwp_url,
+                hwpx_url=hwpx_url,
+                brf_url=brf_url,
+                share_url=share_url,
+            )
+        )
+
+    return annexes
+
+
 def _parse_label(label: str) -> tuple[str, str]:
     """'제1조(범죄의 성립과 처벌)' → ('제1조', '범죄의 성립과 처벌')"""
     match = re.match(r"(제\d+조(?:의\d+)?)\s*(?:[（(]([^)）]+)[)）])?", label)
@@ -171,6 +247,16 @@ def _parse_label(label: str) -> tuple[str, str]:
     number = match.group(1)
     title = match.group(2) or ""
     return number, title
+
+
+def _parse_annex_title(raw_title: str) -> tuple[str, str, str]:
+    match = re.match(r"^\[\s*([^\]\d]+?)\s*(\d*)\s*\]\s*(.+)$", raw_title)
+    if not match:
+        return "별표", "", raw_title.strip()
+    kind = match.group(1).strip()
+    number = match.group(2).strip()
+    title = match.group(3).strip()
+    return kind, number, title
 
 
 def _extract_article_text(lawcon: object) -> str:
@@ -201,3 +287,10 @@ def _extract_full_text(tree: HTMLParser) -> str:
     if content:
         return content.text(strip=True, separator="\n")
     return ""
+
+
+def _extract_chr_cls_cd(tree: HTMLParser) -> str:
+    el = tree.css_first("input#lsBdyChrCls") or tree.css_first("input[name='chrClsCd']")
+    if el is None:
+        return ""
+    return (el.attributes.get("value") or "").strip()

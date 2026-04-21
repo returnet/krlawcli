@@ -3,6 +3,7 @@ import sys
 import typer
 
 from project.cli.commands import (
+    annex_command,
     article_command,
     search_command,
     show_command,
@@ -27,6 +28,7 @@ app.command("search")(search_command)
 app.command("show")(show_command)
 app.command("article")(article_command)
 app.command("text")(text_command)
+app.command("annex")(annex_command)
 
 
 @app.callback()

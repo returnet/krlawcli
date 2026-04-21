@@ -1,5 +1,5 @@
 import json
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
@@ -184,3 +184,55 @@ def test_search_command_help():
     assert result.exit_code == 0
     assert "--section" in result.output or "-s" in result.output
     assert "--page" in result.output or "-p" in result.output
+
+
+def test_annex_command_json():
+    mock_info = MagicMock()
+    mock_info.law_name = "근로기준법"
+    mock_info.lsi_seq = "265959"
+    mock_annex = MagicMock()
+    mock_annex.to_dict.return_value = {
+        "seq": "17667641",
+        "kind": "별표",
+        "number": "1",
+        "title": "신체장해등급과 재해보상표(제80조 관련)",
+    }
+    mock_info.annexes = [mock_annex]
+
+    with patch(
+        "project.cli.commands.fetch_annexes",
+        return_value=mock_info,
+        create=True,
+    ):
+        result = runner.invoke(app, ["annex", "근로기준법", "--json"])
+
+    assert result.exit_code == 0
+    data = json.loads(result.output)
+    assert data["law_name"] == "근로기준법"
+    assert data["annexes"][0]["kind"] == "별표"
+
+
+def test_annex_command_detail_json():
+    mock_annex = MagicMock()
+    mock_annex.to_dict.return_value = {
+        "seq": "17667641",
+        "kind": "별표",
+        "number": "1",
+        "title": "신체장해등급과 재해보상표(제80조 관련)",
+        "text": "제1급 1,340일분",
+    }
+
+    with patch(
+        "project.cli.commands.fetch_annex",
+        return_value=mock_annex,
+        create=True,
+    ):
+        result = runner.invoke(
+            app,
+            ["annex", "근로기준법", "별표 1", "--json"],
+        )
+
+    assert result.exit_code == 0
+    data = json.loads(result.output)
+    assert data["kind"] == "별표"
+    assert "1,340일분" in data["text"]

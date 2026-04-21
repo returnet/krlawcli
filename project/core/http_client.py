@@ -94,5 +94,25 @@ class HttpClient:
                 raise NetworkError(f"요청 실패: {e}") from e
         raise NetworkError(f"최대 재시도 초과: {url}")
 
+    def get_bytes(self, url: str, params: dict | None = None) -> bytes:
+        for attempt, delay in enumerate([0] + _RETRY_DELAYS):
+            if delay:
+                time.sleep(delay)
+            try:
+                response = self._session.get(url, params=params, timeout=30)
+                response.raise_for_status()
+                return response.content
+            except requests.exceptions.ConnectionError as e:
+                if attempt == len(_RETRY_DELAYS):
+                    raise NetworkError(f"연결 실패: {url}") from e
+            except requests.exceptions.Timeout as e:
+                if attempt == len(_RETRY_DELAYS):
+                    raise NetworkError(f"타임아웃: {url}") from e
+            except requests.exceptions.HTTPError as e:
+                raise NetworkError(f"HTTP 오류: {e}") from e
+            except requests.exceptions.RequestException as e:
+                raise NetworkError(f"요청 실패: {e}") from e
+        raise NetworkError(f"최대 재시도 초과: {url}")
+
     def set_cookie(self, name: str, value: str, domain: str, path: str = "/") -> None:
         self._session.cookies.set(name, value, domain=domain, path=path)

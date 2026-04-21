@@ -6,4 +6,5 @@ PROJECT_DIR="$ROOT_DIR/project"
 if [ ! -d "$PROJECT_DIR/.venv" ]; then
     (cd "$PROJECT_DIR" && uv sync --quiet)
 fi
+export PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 exec uv run --project "$PROJECT_DIR" python -m project.cli.main "$@"

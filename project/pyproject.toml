@@ -8,6 +8,7 @@ dependencies = [
     "lxml>=5.0",
     "rich>=13.0",
     "typer>=0.9",
+    "pypdf>=5.4.0",
 ]
 
 [project.scripts]

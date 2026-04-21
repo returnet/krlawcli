@@ -99,6 +99,17 @@ script/klaw article "근로기준법" 제23조 --json
 {"article": "제250조", "title": "살인, 존속살해", "text": "사람을 살해한 자는..."}
 ```
 
+### annex — 법령 별표 조회
+
+```bash
+# 별표 목록
+script/klaw annex "근로기준법" --json
+
+# 특정 별표 본문
+script/klaw annex "근로기준법" "신체장해등급" --json
+script/klaw annex "근로기준법" "별표 1" --json
+```
+
 ### text — 법령 전문(全文)
 
 ```bash

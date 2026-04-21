@@ -81,11 +81,46 @@ class Article:
 
 
 @dataclass
+class Annex:
+    seq: str
+    kind: str
+    number: str = ""
+    title: str = ""
+    text: str = ""
+    pdf_url: str = ""
+    hwp_url: str = ""
+    hwpx_url: str = ""
+    brf_url: str = ""
+    share_url: str = ""
+
+    @property
+    def label(self) -> str:
+        return f"{self.kind} {self.number}".strip()
+
+    def to_dict(self) -> dict:
+        return {
+            "seq": self.seq,
+            "kind": self.kind,
+            "number": self.number,
+            "label": self.label,
+            "title": self.title,
+            "text": self.text,
+            "pdf_url": self.pdf_url,
+            "hwp_url": self.hwp_url,
+            "hwpx_url": self.hwpx_url,
+            "brf_url": self.brf_url,
+            "share_url": self.share_url,
+        }
+
+
+@dataclass
 class LawInfo:
     law_name: str
     lsi_seq: str
     articles: list[Article] = field(default_factory=list)
+    annexes: list[Annex] = field(default_factory=list)
     full_text: str = ""
+    chr_cls_cd: str = ""
 
     def to_dict(self) -> dict:
         return {
