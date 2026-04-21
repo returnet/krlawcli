@@ -137,16 +137,6 @@ script/
 SKILL.md      에이전트용 사용 가이드
 ```
 
-## 개발
-
-```bash
-make test        # 단위 테스트
-make test-live   # 통합 테스트 (네트워크 필요)
-make lint        # ruff 린트
-make check       # lint + test
-make fmt         # 포맷
-```
-
 ## 문서
 
 | 문서 | 내용 |
