@@ -219,5 +219,8 @@ SKILL.md      에이전트용 사용 가이드
 | [`docs/technical-deep-dive.md`](docs/technical-deep-dive.md) | 핵심 기술 및 아키텍처 강의 |
 
 ## 라이선스
+- 기능 (SKILL.md, project/, script/ 등)
+ GPLv2
 
-MIT
+- 개발/기술 문서 (failure-case-study.md, technical-deep-dive.md)
+ MIT
