@@ -1,9 +1,9 @@
-from dataclasses import replace
-from io import BytesIO
 import re
 import shutil
 import subprocess
 import tempfile
+from dataclasses import replace
+from io import BytesIO
 
 from pypdf import PdfReader
 from selectolax.parser import HTMLParser

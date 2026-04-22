@@ -78,21 +78,36 @@ def test_parse_annexes():
             <a class="blu" onclick="javascript:bylInfoDiv('17667641');" href="#AJAX">
               [별표 1] 신체장해등급과 재해보상표(제80조 관련)
             </a>
-            <a href="flDownload.do?gubun=&amp;flSeq=156820459&amp;bylClsCd=110201" target="_blank">
+            <a
+              href="flDownload.do?gubun=&amp;flSeq=156820459&amp;bylClsCd=110201"
+              target="_blank"
+            >
               <img alt="HWP파일 다운로드" />
             </a>
-            <a href="flDownload.do?gubun=&amp;flExt=hwpx&amp;flSeq=156820459&amp;bylClsCd=110201" target="_blank">
+            <a
+              href="flDownload.do?gubun=&amp;flExt=hwpx&amp;flSeq=156820459&amp;bylClsCd=110201"
+              target="_blank"
+            >
               <img alt="HWP파일 다운로드" />
             </a>
-            <a href="flDownload.do?gubun=&amp;flSeq=156820461&amp;bylClsCd=110201" target="_blank">
+            <a
+              href="flDownload.do?gubun=&amp;flSeq=156820461&amp;bylClsCd=110201"
+              target="_blank"
+            >
               <img alt="PDF파일 다운로드" />
             </a>
           </span>
           <div class="byl_pop">
-            <a href="flDownload.do?gubun=&amp;flSeq=156820459&amp;bylClsCd=110201" target="_blank">
+            <a
+              href="flDownload.do?gubun=&amp;flSeq=156820459&amp;bylClsCd=110201"
+              target="_blank"
+            >
               <div>.hwp</div>
             </a>
-            <a href="flDownload.do?gubun=&amp;flSeq=156820461&amp;bylClsCd=110201" target="_blank">
+            <a
+              href="flDownload.do?gubun=&amp;flSeq=156820461&amp;bylClsCd=110201"
+              target="_blank"
+            >
               <div>.pdf</div>
             </a>
             <textarea>https://www.law.go.kr/법령별표서식/(근로기준법,20251023,별표1)</textarea>

@@ -51,7 +51,11 @@ def test_extract_pdf_text_prefers_pdftotext():
     annex_module = importlib.import_module("project.law.annex")
 
     with pytest.MonkeyPatch().context() as mp:
-        mp.setattr(annex_module.shutil, "which", lambda _: "/opt/homebrew/bin/pdftotext")
+        mp.setattr(
+            annex_module.shutil,
+            "which",
+            lambda _: "/opt/homebrew/bin/pdftotext",
+        )
         mp.setattr(
             annex_module,
             "_extract_pdf_text_with_pdftotext",
