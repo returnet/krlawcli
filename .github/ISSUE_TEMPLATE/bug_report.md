@@ -1,19 +1,22 @@
-<!-- harness-guide.md §9.2 — Bug Report Template -->
 ---
-name: Bug Report
-about: Something is broken or blocked
+name: 버그 신고
+about: 설치·검색·파싱·출력 문제를 알려 주세요.
 labels: bug
 ---
-**Phase:** <!-- phase/N --> | **Task:** <!-- T-N.M -->
-## Description
-<!-- What is wrong -->
-## Steps to reproduce
-1.
-2.
-## Expected vs actual
-- Expected:
-- Actual:
-## Error output
-(paste here)
-## Proposed fix
-<!-- or "unknown" -->
+
+## 문제
+기대 결과와 실제 결과를 적어 주세요.
+
+## 재현
+- 실행 명령:
+- 공식 원문 링크 또는 식별자:
+- 종료 코드 및 오류 메시지:
+- 재현 순서:
+
+## 환경
+- OS:
+- Python / uv:
+- 에이전트와 버전(해당 시):
+- 사용한 커밋 또는 다운로드 시점:
+
+개인정보·인증정보를 제거하고, 검색 실패인지 원문 해석 문제인지 구분해 주세요.

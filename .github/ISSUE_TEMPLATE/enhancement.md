@@ -1,11 +1,12 @@
-<!-- harness-guide.md §9.7 — Enhancement / Backlog Template -->
 ---
-name: Enhancement / Backlog
-about: Feature request or out-of-scope issue for future phases
-labels: backlog, enhancement
+name: 개선 제안
+about: 해결하려는 문제와 원하는 동작을 설명해 주세요.
+labels: enhancement
 ---
-**Context:** <!-- which phase or work prompted this -->
-## Description
-## Proposed approach
-## Priority assessment
-<!-- P0-critical / P1-high / P2-normal -->
+
+## 해결하려는 문제
+
+## 원하는 동작과 사용 예시
+
+## 관련 원문·근거
+가능하면 공식 자료 링크를 첨부해 주세요.

@@ -1,18 +1,12 @@
-<!-- harness-guide.md §9.4 — PR Template -->
-![Phase](https://img.shields.io/badge/Phase-N-blue)
-![Tests](https://img.shields.io/badge/Tests-Passed-green)
-## Phase N — <Name>
-### Validation Results
-- [ ] Unit tests: `<command>` — N/N passed
-- [ ] Integration tests: `<command>` — passed/failed
-- [ ] Live tests:
-  - T-N.X: `<command>` → <sample output> ✅/❌
-### Not validated
-<!-- anything skipped and why, or "all criteria met" -->
-### Assumptions that differ from spec
-<!-- deviations, or "none" -->
-### Known issues found
-<!-- new rows to add to PLAN.md Known Issues, or "none" -->
-### docs/ checklist
-- [ ] docs/phase-N/failure-case-study.md generated
-- [ ] docs/phase-N/technical-notes.md generated
+## 변경 내용
+어떤 문제를 해결하고 사용자 동작이 어떻게 달라지는지 설명해 주세요.
+
+## 검증
+- 실행한 명령과 결과:
+- 원문 대조 또는 설치 확인:
+- 실행하지 않은 검사와 이유:
+
+## 확인
+- [ ] 관련 문서와 JSON·오류 코드 계약을 확인했습니다.
+- [ ] 필요한 회귀 검사를 수행했습니다.
+- [ ] 개인정보·가상환경·캐시를 포함하지 않았습니다.
