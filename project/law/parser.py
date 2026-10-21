@@ -2,7 +2,7 @@ import re
 import time
 from urllib.parse import urljoin
 
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from project.core.exceptions import NetworkError, ParseError
 from project.core.http_client import HttpClient

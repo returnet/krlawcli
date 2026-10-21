@@ -93,3 +93,25 @@ def test_parse_article_search_results_article_title():
     hyeong = next(r for r in results if r.law_name == "형법")
     art250 = next(m for m in hyeong.matched_articles if m.article_number == "제250조")
     assert "살인" in art250.article_title
+
+
+def test_invalid_search_arguments_do_not_send_requests():
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from project.core.exceptions import InvalidArgsError
+    from project.law.search import search_laws
+
+    client = MagicMock()
+    for kwargs in (
+        {"query": " "},
+        {"max_results": 0},
+        {"max_results": -1},
+        {"page": 0},
+        {"page": -1},
+    ):
+        with pytest.raises(InvalidArgsError):
+            search_laws(client=client, **({"query": "법"} | kwargs))
+    client.get.assert_not_called()
+    client.post.assert_not_called()

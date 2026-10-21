@@ -2,6 +2,7 @@
 E2E 테스트: script/klaw를 직접 실행.
 live 마크: 네트워크 필요.
 """
+
 import json
 import subprocess
 from pathlib import Path
@@ -55,3 +56,32 @@ def test_script_klaw_annex_detail_json():
     data = json.loads(result.stdout)
     assert data["kind"] == "별표"
     assert "제1급" in data["text"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["search", "법", "-s", "typo"],
+        ["search", "법", "--max", "0"],
+        ["search", "법", "--page", "0"],
+        ["search", " "],
+        ["article", "법", "2oops"],
+    ],
+)
+@pytest.mark.parametrize("entrypoint", ["script", "console"])
+def test_invalid_arguments_have_consistent_exit_code(args, entrypoint):
+    import sys
+
+    executable = (
+        SCRIPT if entrypoint == "script" else Path(sys.executable).parent / "klaw"
+    )
+    result = subprocess.run(
+        [str(executable), *args, "--json"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 4, result.stderr
+    assert result.stdout == ""
+    assert "[인수 오류]" in result.stderr
+    assert "Traceback" not in result.stderr

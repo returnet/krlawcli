@@ -13,6 +13,7 @@ from project.cli.display import (
     display_search_results,
 )
 from project.core.cache import Cache
+from project.core.exceptions import InvalidArgsError
 from project.core.http_client import HttpClient
 from project.law.annex import fetch_annex, fetch_annexes
 from project.law.article import fetch_article
@@ -52,7 +53,9 @@ def search_command(
     page: Annotated[int, typer.Option("--page", "-p", help="페이지 번호")] = 1,
 ) -> None:
     """법령 검색."""
-    section = _SECTION_MAP.get(section_str, SearchSection.LAW_NAME)
+    if section_str not in _SECTION_MAP:
+        raise InvalidArgsError("--section은 name, body, title 중 하나여야 합니다.")
+    section = _SECTION_MAP[section_str]
     client = _make_client(no_cache)
     response = search_laws(
         query, client, max_results=max_results, section=section, page=page

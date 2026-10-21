@@ -39,20 +39,14 @@ def main_callback() -> None:
 def run() -> None:
     try:
         app()
-    except NetworkError as e:
-        typer.echo(f"[네트워크 오류] {e}", err=True)
-        sys.exit(1)
-    except ParseError as e:
-        typer.echo(f"[파싱 오류] {e}", err=True)
-        sys.exit(2)
-    except LawNotFoundError as e:
-        typer.echo(f"[법령 없음] {e}", err=True)
-        sys.exit(3)
-    except InvalidArgsError as e:
-        typer.echo(f"[인수 오류] {e}", err=True)
-        sys.exit(4)
     except KlawError as e:
-        typer.echo(f"[오류] {e}", err=True)
+        label = {
+            NetworkError: "네트워크 오류",
+            ParseError: "파싱 오류",
+            LawNotFoundError: "법령 없음",
+            InvalidArgsError: "인수 오류",
+        }.get(type(e), "오류")
+        typer.echo(f"[{label}] {e}", err=True)
         sys.exit(e.exit_code)
     except typer.Exit:
         raise

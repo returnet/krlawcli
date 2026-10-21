@@ -6,7 +6,7 @@ from dataclasses import replace
 from io import BytesIO
 
 from pypdf import PdfReader
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from project.core.exceptions import LawNotFoundError
 from project.core.http_client import HttpClient

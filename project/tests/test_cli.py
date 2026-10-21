@@ -236,3 +236,41 @@ def test_annex_command_detail_json():
     data = json.loads(result.output)
     assert data["kind"] == "별표"
     assert "1,340일분" in data["text"]
+
+
+def test_invalid_search_section_does_not_silently_use_name():
+    from project.core.exceptions import InvalidArgsError
+
+    with patch("project.cli.commands._make_client") as make_client:
+        result = runner.invoke(app, ["search", "법", "-s", "typo"])
+    assert isinstance(result.exception, InvalidArgsError)
+    make_client.assert_not_called()
+
+
+def test_run_preserves_error_codes_and_stderr():
+    import pytest
+
+    from project.cli.main import run
+    from project.core.exceptions import (
+        InvalidArgsError,
+        KlawError,
+        LawNotFoundError,
+        NetworkError,
+        ParseError,
+    )
+
+    for error, code, label in (
+        (NetworkError, 1, "네트워크 오류"),
+        (ParseError, 2, "파싱 오류"),
+        (LawNotFoundError, 3, "법령 없음"),
+        (InvalidArgsError, 4, "인수 오류"),
+        (KlawError, 1, "오류"),
+    ):
+        with (
+            patch("project.cli.main.app", side_effect=error("test")),
+            patch("project.cli.main.typer.echo") as echo,
+            pytest.raises(SystemExit) as exc,
+        ):
+            run()
+        assert exc.value.code == code
+        echo.assert_called_once_with(f"[{label}] test", err=True)

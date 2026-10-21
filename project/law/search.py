@@ -2,8 +2,9 @@ import random
 import re
 import time
 
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
+from project.core.exceptions import InvalidArgsError
 from project.core.http_client import HttpClient
 from project.law.models import (
     ArticleMatch,
@@ -19,7 +20,6 @@ _SEARCH_PAGE_URL = "https://www.law.go.kr/LSW/lsSc.do"
 _SEARCH_LIST_URL = "https://www.law.go.kr/LSW/lsScListR.do"
 _SEARCH_LIST_PARAMS = {"menuId": "1", "subMenuId": "15", "tabMenuId": "81"}
 _LAW_GO_KR_DOMAIN = "www.law.go.kr"
-_PAGE_SIZE = 20
 
 
 def search_laws(
@@ -30,6 +30,11 @@ def search_laws(
     page: int = 1,
 ) -> SearchResponse:
     """law.go.kr에서 법령 검색 후 SearchResponse 반환."""
+    query = query.strip()
+    if not query:
+        raise InvalidArgsError("검색어를 입력하세요.")
+    if max_results < 1 or page < 1:
+        raise InvalidArgsError("--max와 --page는 1 이상이어야 합니다.")
     # Step 1: GET to establish JSESSIONID cookie
     client.get(
         _SEARCH_PAGE_URL, params={"query": query, "menuId": "1"}, use_cache=False
@@ -70,14 +75,11 @@ def search_laws(
     else:
         results = _parse_article_search_results(html)[:max_results]
 
-    page_size = outmax
-    has_next = (page * page_size) < total_count
-
     return SearchResponse(
         results=results,
         total_count=total_count,
         page=page,
-        has_next=has_next,
+        has_next=(page * outmax) < total_count,
     )
 
 
