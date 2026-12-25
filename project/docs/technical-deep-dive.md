@@ -6,39 +6,36 @@
 
 ---
 
-## 1. 세션 상태 재현 (Session State Replay)
+## 1. 서버 렌더링 검색과 두 단계 본문 조회
 
-### 개념
+### 검색: 요청 한 번
 
-브라우저는 웹사이트와 상호작용하며 상태를 축적한다: 쿠키, 세션 ID, 서버가 발급한 토큰 등.
-`requests`는 이 상태를 자동으로 만들어주지 않는다. 스크래퍼는 브라우저가 하는 상태 초기화 과정을
-수동으로 재현해야 한다.
-
-### klaw의 적용
-
-law.go.kr 검색은 두 가지 상태가 필요하다.
-
-```
-상태 1: JSESSIONID (서버가 GET 요청에 응답하며 Set-Cookie로 발급)
-상태 2: PCID (클라이언트 JavaScript가 생성: timestamp * 10^13 + random 10자리)
-```
+2026년 사이트 개편 뒤 검색 페이지(`lsSc.do`)는 결과 표를 HTML에 직접 포함한다.
+쿠키를 미리 준비하거나 AJAX 요청을 재현할 필요가 없다.
 
 ```python
-# 상태 1 획득: GET 요청을 날리면 Session 객체가 자동으로 쿠키를 보관
-client.get(_SEARCH_PAGE_URL, params={"query": query}, use_cache=False)
-
-# 상태 2 재현: JS 로직을 Python으로 구현
-pcid = str(int(time.time() * 1000)) + str(random.randint(1_000_000_000, 9_999_999_999))
-client.set_cookie("PCID", pcid, domain="www.law.go.kr")
+html = client.get(
+    "https://www.law.go.kr/LSW/lsSc.do",
+    params={"menuId": "1", "subMenuId": "15", "tabMenuId": "81",
+            "tabMenuIdx": "1", "query": query, "outmax": "20", "pg": "1"},
+    use_cache=False,
+)
 ```
 
-`requests.Session()`이 쿠키 저장소(CookieJar)를 내부적으로 유지하므로, 이후의 POST 요청에는
-두 쿠키가 자동으로 포함된다.
+개편 전에는 `JSESSIONID`와 JavaScript가 만드는 `PCID` 쿠키를 재현한 뒤 `lsScListR.do`에
+POST했다. 이 과정은 [실패 사례 2](failure-case-study.md)에 기록으로 남아 있다.
+
+### 본문: 요청 두 번
+
+```
+1. GET  lsInfoP.do  → 메타 페이지. hidden input에 lsId, 공포일, 시행일 등이 있다.
+2. POST lsInfoR.do  → 조문·별표 목록이 있는 본문 HTML
+```
 
 ### 설계 포인트
 
-`HttpClient`가 `requests.Session`을 래핑하는 이유가 여기 있다. 단순히 `requests.get()`을 쓰면
-요청마다 새 세션이 생겨 JSESSIONID가 유지되지 않는다.
+`HttpClient`는 `requests.Session`을 감싼다. 연결과 서버가 발급한 쿠키가 두 요청 사이에
+유지되고, 재시도와 오류 변환을 한곳에서 처리한다.
 
 ---
 
@@ -171,7 +168,7 @@ selectolax의 `css_first()`는 매칭이 없으면 `None`을 반환하므로, `i
 ### 개념
 
 전략 패턴(Strategy Pattern)은 알고리즘을 인터페이스로 추상화해 런타임에 교체 가능하게 한다.
-klaw는 클래스 계층 없이 **Enum + 조건 분기**로 가벼운 전략 패턴을 구현한다.
+klaw는 클래스 계층 없이 **Enum + 매핑·조건 분기**로 가벼운 전략 패턴을 구현한다.
 
 ### 구조
 
@@ -184,13 +181,17 @@ class SearchSection(str, Enum):
 
 `SearchSection`은 세 가지 차원에서 분기를 제어한다.
 
-**차원 1: POST 파라미터**
+**차원 1: 검색 탭**
 ```python
-if section == SearchSection.LAW_NAME:
-    base_data.update({"p18": "0", "p19": "1,3", "lsType": "null", "p9": "2,4"})
-else:
-    base_data.update({"p2": "2,3", "lsAstMode": "1"})
+_SECTION_TABS = {  # (tabMenuIdx, tabMenuId)
+    SearchSection.LAW_NAME: ("1", "81"),
+    SearchSection.ARTICLE_BODY: ("3", "85"),
+    SearchSection.ARTICLE_TITLE: ("4", "87"),
+}
 ```
+
+실제 검색 범위를 정하는 값은 `tabMenuIdx`다. `tabMenuId`나 `section`만 바꾸면 서버는 오류 없이
+법령명 검색 결과를 반환한다.
 
 **차원 2: HTML 파서**
 ```python
@@ -209,10 +210,7 @@ _SECTION_MAP = {
 }
 ```
 
-CLI 사용자는 "name/body/title" 같은 사람이 읽기 쉬운 값을 입력하고,
-내부적으로는 서버가 기대하는 "lawNm/joBody/joTtl"으로 변환된다.
-
-`SearchSection(str, Enum)`에서 `str`을 상속하는 이유: POST data의 `"section"` 키에 직접 `section.value` 없이 사용할 수 있고, JSON 직렬화도 자연스럽다.
+CLI 사용자는 "name/body/title"을 입력하고, 서버 고유의 탭 번호는 `search.py` 안에만 둔다.
 
 ---
 
@@ -223,32 +221,32 @@ CLI 사용자는 "name/body/title" 같은 사람이 읽기 쉬운 값을 입력�
 law.go.kr는 데이터를 `href` 속성 대신 `onclick` JavaScript 함수 호출로 저장한다.
 
 ```html
-<a onclick="lsViewWideAll('284025','20260312','liBgcolor0',$(this),'3','0','Y','81')">
+<a onclick="lawInfoPop('286771','20260609','21784', '20261210', 'Y' ,'0','','','',''); return false;">
+<!--                    lsiSeq   공포일     공포번호  시행일      현행 -->
 ```
 
-이 문자열에서 lsiSeq(`284025`)를 추출해야 한다.
+여기서 lsiSeq, 시행일, 현행 여부를 추출한다. 함수 정의는 `lsSc.do` 페이지 안에 있으며
+다섯 번째 인자의 이름은 `nwJoYnInfo`다. 시행 예정 법령은 `N`이고 목록에 별도 아이콘이 붙는다.
 
 ### 정규식 설계
 
 ```python
-# lsViewWideAll: 첫 번째 인자가 lsiSeq
-re.search(r"lsViewWideAll\s*\(\s*['\"](\d+)['\"]", onclick)
-
-# fLsListView: 두 번째 인자가 lsiSeq (첫 번째는 DOM ID)
-re.search(
-    r"fLsListView\s*\(\s*['\"][^'\"]*['\"]\s*,\s*['\"](\d+)['\"]",
-    onclick
+_LAW_INFO_POP = re.compile(
+    r"lawInfoPop\(\s*'(\d+)'\s*,\s*'\d*'\s*,\s*'[^']*'\s*,"
+    r"\s*'(\d*)'\s*,\s*'([YN]?)'"
 )
 ```
 
-패턴 분해:
-- `\s*` : 공백 허용 (코드 포맷 차이 흡수)
-- `['\"]` : 작은따옴표·큰따옴표 모두 허용
-- `[^'\"]*` : 첫 번째 인자 전체 스킵 (길이 무관)
-- `(\d+)` : 숫자로만 구성된 캡처 그룹 (lsiSeq)
+- `\s*`: 인자 사이 공백 허용. 실제 응답도 `'Y' ,'0'`처럼 공백이 일정하지 않다.
+- `'[^']*'`: 필요 없는 인자는 내용과 무관하게 건너뛴다.
+- `(\d+)`, `(\d*)`, `([YN]?)`: lsiSeq, 시행일, 현행 여부를 캡처한다.
 
 정규식의 핵심 원칙: **변할 수 있는 것은 유연하게, 변하지 않는 것은 엄격하게**.
-`lsViewWideAll`이라는 함수명은 고정이므로 리터럴로, 인자 사이 공백은 가변이므로 `\s*`로 처리한다.
+
+### title 속성의 함정
+
+조문 검색 결과의 `title`은 `법령명&amp;#13;[시행 ...] [법률 제21784호, ...]` 형태다.
+이스케이프가 두 번 되어 파싱 후에도 문자열 `&#13;`이 그대로 남으므로 직접 구분자로 처리한다.
 
 ---
 
@@ -263,16 +261,17 @@ re.search(
 
 ```python
 def _normalize_article_number(number: str) -> str:
-    number = number.strip()
-    # 이미 정규 형식
-    if re.match(r"^제\d+조", number):
-        return number
-    # "250조" 또는 "250"
-    match = re.match(r"^(\d+)조?", number)
-    if match:
-        return f"제{match.group(1)}조"
-    return number  # 파악 불가 → 원본 반환
+    match = re.fullmatch(
+        r"제?([1-9][0-9]*)조?(?:의([1-9][0-9]*))?", re.sub(r"\s+", "", number)
+    )
+    if not match:
+        raise InvalidArgsError(f"잘못된 조문 번호: {number!r} (예: 제2조, 2조의2)")
+    main, branch = match.groups()
+    return f"제{main}조" + (f"의{branch}" if branch else "")
 ```
+
+`fullmatch`로 입력 전체를 검사한다. 앞부분만 맞춰 보면 `2조의2`가 `제2조`로 바뀌어
+다른 조문을 반환할 수 있다.
 
 이 함수는 입력과 서버 데이터 **양쪽에 모두 적용**한다.
 
@@ -288,32 +287,43 @@ for article in law_info.articles:
 
 ---
 
-## 8. lsiSeq 기반 중복 제거 (Identity-Based Deduplication)
+## 8. 버전 구분과 중복 제거 (Identity-Based Deduplication)
 
 ### 문제
 
-law.go.kr 검색 결과에는 같은 법령의 **여러 연혁 버전**이 함께 반환된다.
-"형법"을 검색하면 현행 형법(lsiSeq=284025), 이전 개정 형법(lsiSeq=278xxx) 등이 모두 나온다.
+검색 결과에는 이름이 같은 **현행 법령과 시행 예정 법령**이 함께 나온다. 또한 하나의 `lsiSeq`가
+조항별 시행일에 따라 여러 행으로 나올 수 있다. 2026-12-25 관측 예:
+
+| 법령명 | lsiSeq | 시행일 | 현행 |
+|---|---|---|---|
+| 근로기준법 | 286771 | 2026-12-10 | Y |
+| 근로기준법 | 285279 | 2027-01-01 | N |
+| 근로기준법 | 286771 | 2027-06-10 | N |
 
 ### 해결
 
-서버의 canonical ID인 `lsiSeq`를 기준으로 중복을 제거한다.
+**법령명 검색**은 `lsiSeq`마다 한 건만 남기며 현행 행을 우선한다. dict를 사용해 순서를 유지한다.
 
 ```python
-# 중복 lsiSeq 제거 (연혁 버전 중복 방지)
-if any(r.lsi_seq == lsi_seq for r in results):
+previous = results.get(lsi_seq)
+if previous and (previous.is_current or not is_current):
     continue
-results.append(SearchResult(...))
+results[lsi_seq] = SearchResult(...)
 ```
 
-`any()` + 리스트 순회는 O(n²)이지만, 검색 결과가 최대 100건이므로 실용적으로 충분하다.
-결과가 수천 건이라면 `seen_seqs: set[str]`을 별도로 유지하는 것이 O(n)이라 더 효율적이다.
+**조문 검색**은 시행일에 따라 일치하는 조문이 다를 수 있으므로 `(lsiSeq, 시행일)`로 묶는다.
 
-### 설계 포인트
+**이름 해석기**는 현행 법령을 앞으로 보낸 뒤 이름을 비교한다. `sorted`는 안정 정렬이므로
+현행 법령끼리의 검색 순서는 바뀌지 않는다.
 
-중복 제거를 **데이터 수집 시점**에 하는 이유: 파싱이 완료된 후 별도로 deduplicate하면
-파싱에 이미 시간이 소모되고 결과 리스트를 다시 순회해야 한다.
-삽입 시점에 체크하면 한 번의 순회로 처리된다.
+```python
+results = sorted(response.results, key=lambda r: not r.is_current)
+```
+
+### 한계
+
+중복을 합치므로 반환 건수가 `--max`보다 적을 수 있다. `total_count`와 `has_next`는 합치기 전
+서버의 행 수를 기준으로 한다. 시행 예정 버전을 골라 본문을 조회하는 옵션은 없다.
 
 ---
 
@@ -409,7 +419,7 @@ Content-Type: text/html
 ```
 
 `requests`의 `raise_for_status()`는 HTTP 상태 코드만 보므로, 이 에러를 전혀 감지하지 못한다.
-파서도 `#conScroll`이 없으면 그냥 빈 조문 목록을 반환해버렸다.
+초기 파서도 `#conScroll`이 없으면 그냥 빈 조문 목록을 반환해버렸다.
 
 ### 해결 패턴
 
@@ -434,61 +444,53 @@ for attempt, delay in enumerate([0] + _BODY_RETRY_DELAYS):
         raise NetworkError("서버 과부하로 법령 본문을 가져올 수 없습니다.")
 ```
 
+### 빈 결과와 구조 변경 구분
+
+"0건"은 사이트가 0건이라고 말했을 때만 정상 결과다. 예상한 요소가 없으면 조회 실패로 처리한다.
+
+| 상황 | 처리 |
+|---|---|
+| 검색·본문이 `#error500` | `NetworkError` (종료 코드 1). 본문은 재시도 후 |
+| 검색에 `#totCnt span` 숫자가 없음 | `ParseError` (종료 코드 2) |
+| 건수는 있는데 해당 페이지의 목록을 읽지 못함 | `ParseError` |
+| 본문에 `#conScroll`이 없음 (예: "기본정보 조회 실패" 스크립트) | `ParseError` |
+
+2026년 개편 때 이 구분이 없어 모든 검색이 "결과 없음"으로 보였다([실패 사례 17](failure-case-study.md)).
+
 ### 설계 포인트
 
-에러 감지를 `HttpClient`가 아닌 `parser.py`에서 하는 이유: `HttpClient`는 HTTP 레이어만 안다.
+에러 감지를 `HttpClient`가 아닌 `parser.py`와 `search.py`에서 하는 이유: `HttpClient`는 HTTP 레이어만 안다.
 "이 HTML이 에러인가"는 도메인 지식(law.go.kr의 에러 페이지 구조)이므로 파서 레이어의 책임이다.
 
 만약 다양한 에러 페이지 패턴이 추가된다면 `_is_error_page`를 독립 모듈로 분리하면 된다.
 
 ---
 
-## 12. JavaScript 파라미터 리버스 엔지니어링 (JS Parameter Extraction)
+## 12. 시행일 추출 (Effective Date Extraction)
 
 ### 문제
 
-`lsInfoR.do` POST에 필요한 `efYd`(시행일)가 hidden input 필드에 없고,
-페이지의 JavaScript 함수 호출 안에만 존재한다.
-
-```javascript
-// lsInfoP.do HTML 내 script 태그
-lsPopViewAll2('269957', '', '', '20250919', 'Y', '', '010202', '0');
-//              lsiSeq   joNo joBrNo  efYd    efYn ...
-```
+`lsInfoR.do` POST에는 정확한 `efYd`(시행일)가 필요하다. 공포일(`ancYd`)을 대신 보내면 두 날짜가
+다른 법령에서 HTTP 200과 함께 "기본정보 조회 실패" 스크립트만 돌아온다.
 
 ### 추출 방법
 
-JavaScript 함수 호출을 정규식으로 파싱한다.
-
-```python
-def _extract_ef_yd(html: str, fallback: str) -> str:
-    """lsPopViewAll2(lsiSeq, joNo, joBrNo, efYd, ...) 4번째 인자를 추출."""
-    match = re.search(
-        r"lsPopViewAll2\s*\(\s*'[0-9]+'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'([0-9]{8})'",
-        html,
-    )
-    return match.group(1) if match else fallback
-```
-
-패턴 설계 원칙:
-- 각 인자는 `'[^']*'` 패턴으로 건너뛴다 (길이 무관, 따옴표 이스케이프 없음 가정)
-- 목표 인자(4번째)는 `'([0-9]{8})'`로 정확히 8자리 날짜 형식만 캡처
-- 매칭 실패 시 `ancYd`를 폴백으로 사용 (공포일 = 시행일인 법령은 기존 방식이 맞으므로)
-
-### 적용 패턴
-
-`_extract_meta` 함수에서 hidden input과 JS 호출을 모두 참조한다.
+메타 페이지(`lsInfoP.do`)의 hidden input `frm_efYd`에서 읽는다.
 
 ```python
 meta = {
-    "lsId": _val("lsId"),          # hidden input에서
-    "ancYd": _val("ancYd"),        # hidden input에서
-    "efYd": _extract_ef_yd(html, anc_yd),  # JS 호출에서 (폴백: ancYd)
+    "lsId": _val("lsId"),
+    "ancYd": anc_yd,
+    "efYd": _val("frm_efYd") or anc_yd,
 }
 ```
 
-이처럼 서버 HTML에서 데이터를 추출할 때는 **hidden input이 전부가 아니다**.
-JavaScript 변수, 함수 호출 인자, `data-*` 속성 등 다양한 위치를 탐색해야 한다.
+같은 페이지의 `ancYd`는 `frm_ancYd`(빈 값)와 `ancYd`(실제 값)로 나뉘어 있다. 이름이 비슷한
+필드가 여럿이면 값이 채워진 쪽을 응답에서 직접 확인해야 한다.
+
+공포일은 최후의 대안이며, 틀렸을 때는 `#conScroll` 검사가 빈 결과 대신 오류로 알린다.
+개편 전에는 시행일이 hidden input에 없어 `lsPopViewAll2()` 호출의 인자에서 추출했다
+([실패 사례 8](failure-case-study.md)).
 
 ---
 
@@ -506,15 +508,17 @@ klaw는 **실제 서버 응답을 파일로 저장한 픽스처**를 단위 테�
 tests/fixtures/
   search_results.html       ← 법령명 검색 응답 스냅샷
   search_results_jobody.html ← 조문내용 검색 응답 스냅샷
+  search_results_jottl.html  ← 조문제목 검색 응답 스냅샷
   law_info.html              ← 법령 조문 조회 응답 스냅샷
 ```
 
 ```python
 def test_parse_total_count():
-    html = (FIXTURE_DIR / "search_results_jobody.html").read_text()
-    count = _parse_total_count(html)
-    assert count == 101  # 픽스처의 실제 값
+    assert _parse_total_count(_fixture("search_results_jobody.html")) == 254
 ```
+
+픽스처는 저장 당시의 구조만 보증한다. 사이트가 바뀌어도 오프라인 테스트는 계속 통과하므로,
+배포 전에는 `pytest -m live`로 실제 사이트를 확인한다.
 
 ### 테스트 계층
 
@@ -525,7 +529,7 @@ def test_parse_total_count():
 | 통합 테스트 | `test_integration.py` | 필요 | 느림 |
 | E2E 테스트 | `test_e2e.py` | 필요 | 느림 |
 
-`pytest -m live`로 통합/E2E 테스트만 선택 실행할 수 있다. CI에서는 `live` 마크 제외 테스트만 돌린다.
+`pytest -m live`로 통합/E2E 테스트만 선택 실행할 수 있다. 네트워크 없이 확인할 때는 `pytest -m "not live"`를 사용한다.
 
 ---
 
@@ -554,6 +558,8 @@ script/klaw search "행정법" --json
 script/klaw search "행정기본법" --json
 # → "행정기본법" 포함 4건 정상 반환
 ```
+
+2026-12-25 재확인에서도 "행정법" 결과에 "행정기본법"은 없었다. 반환 건수와 법령명은 개정에 따라 달라진다.
 
 ### 설계 시사점
 
@@ -644,64 +650,32 @@ script/klaw show "청소년 보호법 시행령" --json
 
 ---
 
-## 16. 별표·서식의 파싱 불가 (Attached Table Parsing Limitation)
+## 16. 별표 조회 (Annex Retrieval)
 
 ### 개념
 
-한국 법령에서 **별표(別表)**는 법령의 일부로서 수치·기준·목록을 표 형태로 담고 있다. 조문 본문은 "별표에서 정한 기준에 따른다"와 같이 별표를 참조하고, 실제 값은 별표에 있다.
+한국 법령에서 **별표(別表)**는 법령의 일부로서 수치·기준·목록을 표 형태로 담고 있다.
+조문은 "별표에서 정한 일수"처럼 참조만 하고, 실제 값은 별표에 있다.
+
+### 조회 흐름
 
 ```
-제80조 (장해보상)
-  "평균임금에 별표에서 정한 일수를 곱한 금액..."
-              ↓
-         [별표] 신체장해등급별 보상일수표
-         ┌────────────┬──────┐
-         │ 장해등급   │ 일수 │
-         ├────────────┼──────┤
-         │ 제1급      │ 1340 │
-         │ ...        │ ...  │
-         └────────────┴──────┘
+본문 HTML의 #conScroll span.pcf_cover  → 별표 번호·제목·seq·파일 링크
+        ↓ 번호, 제목 또는 seq로 하나 선택
+PDF 다운로드 (flDownload.do)
+        ↓ pdftotext, 없으면 pypdf
+text 필드
 ```
-
-### klaw의 한계
-
-파서는 `#conScroll` DOM 영역을 파싱한다. law.go.kr에서 별표는 이 영역 밖에 위치하거나 별도 서버 요청으로 제공된다.
-
-```python
-# parser.py의 _extract_full_text
-def _extract_full_text(tree: HTMLParser) -> str:
-    content = tree.css_first("#conScroll")  # 별표 영역 포함 안 됨
-    if content:
-        return content.text(strip=True, separator="\n")
-    return ""
-```
-
-검증:
 
 ```bash
-script/klaw article 근로기준법 제80조 --json
-# text: "...별표에서 정한 일수를 곱한..." (별표 내용 없음)
-
-script/klaw text 근로기준법 --json | python3 -c "
-import json, sys
-data = json.load(sys.stdin)
-print('장해등급' in data['full_text'])  # False
-"
+script/klaw annex "근로기준법" --json                  # 목록
+script/klaw annex "근로기준법" "신체장해등급" --json   # 상세
 ```
 
-### 영향 범위
+`article`과 `text`는 별표 본문을 포함하지 않는다. `text`에는 별표 제목만 나올 수 있다.
 
-별표를 참조하는 대표적 조문 유형:
-- 장해보상 일수 기준 (근로기준법, 산업재해보상보험법)
-- 과태료·과징금 부과 기준표 (각종 행정법)
-- 물질별 허용 기준값 (식품위생법, 환경법)
-- 별지 서식 양식 (행정절차법 관련)
+### 한계
 
-### 대응 방법
-
-별표 내용은 law.go.kr 원문 페이지에서 직접 확인해야 한다. klaw 응답에서 `text`에 "별표" 참조가 있으면 사용자에게 한계를 명시한다.
-
-```
-"[알림] 해당 조문은 '별표'를 참조하고 있으나, klaw는 별표 내용을
-조회할 수 없습니다. 상세 기준은 law.go.kr에서 직접 확인하시기 바랍니다."
-```
+- PDF가 없거나 이미지로만 되어 있으면 `text`가 비거나 부정확할 수 있다.
+- 텍스트 추출은 표의 행·열 관계를 보장하지 않는다. 수치는 반환된 원문 링크와 대조한다.
+- 번호가 없는 별표는 `number`가 비어 있다. 이때는 제목이나 `seq`로 선택한다.

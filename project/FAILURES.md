@@ -128,3 +128,17 @@
 **파일**: `SKILL.md`
 
 ---
+
+## 2026-12-25 — law.go.kr 개편
+
+### F-010: 검색 0건, 본문 빈 결과
+
+**증상**: 모든 검색이 종료 코드 0과 0건을 반환. `show`·`article`·`text`·`annex`도 실패.
+
+**근본 원인**: 검색 주소·결과 구조·시행일 위치 변경. 파서가 누락된 요소를 0건과 공포일로 대체해 장애를 숨김.
+
+**수정**: `lsSc.do`와 `#frm_efYd` 사용, 오류 페이지·구조 변경을 오류로 처리, 현행 법령 우선 선택. 상세는 [실패 사례 17](docs/failure-case-study.md).
+
+**파일**: `project/law/search.py`, `project/law/parser.py`, `project/law/resolver.py`
+
+---

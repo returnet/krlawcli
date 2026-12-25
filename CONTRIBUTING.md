@@ -23,7 +23,9 @@ PYTHONPATH="$PWD" uv run --project project --no-sync python -m pytest project/te
 분야별 법률·시행령·시행규칙을 조회한 추가 점검은
 [2026-10-21 실제 조회 검증 기록](project/docs/law-lookup-validation-2026-10-21.md)에 정리했다.
 28건의 명령, 통과 기준, 관측 수치, 재실행 방법과 검증 한계를 포함한다.
+사이트 개편 후 결과는 [2026-12-25 기록](project/docs/law-lookup-validation-2026-12-25.md)에 있다.
 
+오프라인 테스트는 저장된 HTML만 검사하므로 사이트 개편을 감지하지 못한다. 릴리스 전에는 live 테스트를 실행한다.
 전체 live 테스트는 다음과 같다.
 
 ```bash

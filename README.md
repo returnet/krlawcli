@@ -144,7 +144,8 @@ bash script/klaw annex "근로기준법" "신체장해등급" --json
 ## 개발과 기여
 
 설치된 스킬을 직접 수정하기보다 별도 checkout에서 작업한다. 환경 구성·오프라인/온라인 테스트·이슈 작성 기준은 [CONTRIBUTING.md](CONTRIBUTING.md)를 참조한다.
-13개 법령·28건의 조회 결과와 재현 방법은 [실제 조회 검증 기록](project/docs/law-lookup-validation-2026-10-21.md)에 정리했다.
+사이트 개편 후 14개 법령·30건의 조회 결과는 [2026-12-25 검증 기록](project/docs/law-lookup-validation-2026-12-25.md)에,
+재현 방법은 [2026-10-21 검증 기록](project/docs/law-lookup-validation-2026-10-21.md#재실행)에 정리했다.
 기존 설계·개발 기록은 [project/README.md](project/README.md)에서 안내한다.
 
 ## 라이선스

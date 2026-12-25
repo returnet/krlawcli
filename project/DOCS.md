@@ -2,7 +2,7 @@
 
 ## 2026-12-25 — 사이트 개편 대응
 
-아래 2026-03-16 기록과 `docs/`의 `lsScListR.do`·PCID 쿠키·`lsPopViewAll2()` 설명은 개편 전 구조다.
+아래 2026-03-16 기록은 개편 전 구조다. 상세 설명은 [기술 해설](docs/technical-deep-dive.md)을 참조한다.
 - 검색: `GET /LSW/lsSc.do`가 결과 표를 HTML에 직접 포함한다. 쿠키나 AJAX 호출이 필요 없다.
 - 검색 범위: `tabMenuIdx`가 결정한다(1 법령명, 3 조문내용, 4 조문제목). `tabMenuId`나 `section`만 바꾸면 법령명 검색이 된다.
 - 건수: `#totCnt span`. 없으면 구조 변경으로 보고 ParseError를 낸다.
