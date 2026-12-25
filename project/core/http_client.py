@@ -83,6 +83,3 @@ class HttpClient:
             except requests.exceptions.RequestException as e:
                 raise NetworkError(f"요청 실패: {e}") from e
         raise NetworkError(f"최대 재시도 초과: {url}")
-
-    def set_cookie(self, name: str, value: str, domain: str, path: str = "/") -> None:
-        self._session.cookies.set(name, value, domain=domain, path=path)

@@ -12,13 +12,17 @@ class SearchSection(str, Enum):
 class SearchResult:
     law_name: str
     lsi_seq: str
-    law_type: str  # 법률, 시행령, 시행규칙 etc.
+    law_type: str  # 법률, 대통령령, 고용노동부령 등
+    effective_date: str = ""  # YYYYMMDD
+    is_current: bool = True  # False면 시행 예정 법령
 
     def to_dict(self) -> dict:
         return {
             "law_name": self.law_name,
             "lsi_seq": self.lsi_seq,
             "law_type": self.law_type,
+            "effective_date": self.effective_date,
+            "is_current": self.is_current,
         }
 
 
@@ -40,12 +44,16 @@ class ArticleSearchResult:
     lsi_seq: str
     law_type: str
     matched_articles: list[ArticleMatch]
+    effective_date: str = ""  # YYYYMMDD
+    is_current: bool = True  # False면 시행 예정 법령
 
     def to_dict(self) -> dict:
         return {
             "law_name": self.law_name,
             "lsi_seq": self.lsi_seq,
             "law_type": self.law_type,
+            "effective_date": self.effective_date,
+            "is_current": self.is_current,
             "matched_articles": [a.to_dict() for a in self.matched_articles],
         }
 

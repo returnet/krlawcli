@@ -111,6 +111,7 @@ bash script/klaw annex "근로기준법" "신체장해등급" --json
 | `--page N` | 검색 페이지 번호. 1부터 시작 |
 | `--section / -s` | 검색 범위 지정 |
 
+검색 결과에는 시행일 `effective_date`와 현행 여부 `is_current`가 포함된다. 이름이 같으면 현행 법령을 시행 예정 법령보다 우선 조회한다.
 검색 결과 식별자는 `lsi_seq`, `show`·`text`의 법령 식별자는 `lsiSeq`다. `article` 결과는 `article`, `title`, `text`를 포함한다.
 전체 필드와 조회 흐름은 [SKILL.md](SKILL.md)를 참조한다.
 

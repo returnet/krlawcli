@@ -24,9 +24,10 @@ def display_search_results(response: SearchResponse) -> None:
     table = Table(title="법령 검색 결과", show_header=True, header_style="bold blue")
     table.add_column("법령명", style="cyan", no_wrap=True)
     table.add_column("유형", style="green")
+    table.add_column("시행일")
     table.add_column("lsiSeq", style="dim")
     for r in results:
-        table.add_row(r.law_name, r.law_type, r.lsi_seq)
+        table.add_row(r.law_name, r.law_type, _effective_label(r), r.lsi_seq)
     console.print(table)
     _print_pagination_footer(response)
 
@@ -42,9 +43,17 @@ def display_article_search_results(response: SearchResponse) -> None:
             + (f" [bold]{m.article_title}[/bold]" if m.article_title else "")
             for m in r.matched_articles
         )
-        header = f"[bold]{r.law_name}[/bold]  [dim](lsiSeq: {r.lsi_seq})[/dim]"
+        header = (
+            f"[bold]{r.law_name}[/bold]  "
+            f"[dim](시행일: {_effective_label(r) or '-'}, lsiSeq: {r.lsi_seq})[/dim]"
+        )
         console.print(Panel(articles_text or "(매칭 조문 없음)", title=header))
     _print_pagination_footer(response)
+
+
+def _effective_label(result: SearchResult | ArticleSearchResult) -> str:
+    suffix = "" if result.is_current else " (시행 예정)"
+    return result.effective_date + suffix
 
 
 def _print_pagination_footer(response: SearchResponse) -> None:

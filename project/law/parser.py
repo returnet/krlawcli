@@ -54,6 +54,10 @@ def fetch_law_info(lsi_seq: str, client: HttpClient) -> LawInfo:
                 "잠시 후 다시 시도하세요."
             )
 
+    if HTMLParser(body_html).css_first("#conScroll") is None:
+        raise ParseError(
+            f"법령 본문을 찾을 수 없습니다. lsiSeq={lsi_seq}. 사이트 구조를 확인하세요."
+        )
     return parse_law_html(body_html, lsi_seq, law_name=meta["lsNm"])
 
 
@@ -83,21 +87,12 @@ def _extract_meta(html: str, lsi_seq: str) -> dict:
         "ancYd": anc_yd,
         "ancNo": _val("ancNo"),
         "chrClsCd": _val("lsBdyChrCls") or _val("chrClsCd"),
-        # efYd는 lsPopViewAll2() JS 호출 4번째 인자에서 추출; 없으면 ancYd 사용
-        "efYd": _extract_ef_yd(html, anc_yd),
+        # 시행일이 틀리면 본문 조회가 실패한다. 공포일은 최후의 대안이다.
+        "efYd": _val("frm_efYd") or anc_yd,
     }
     if not meta["lsId"]:
         raise ParseError(f"법령 메타 정보를 찾을 수 없습니다. lsiSeq={lsi_seq}")
     return meta
-
-
-def _extract_ef_yd(html: str, fallback: str) -> str:
-    """lsPopViewAll2(lsiSeq, joNo, joBrNo, efYd, ...) 4번째 인자를 추출."""
-    match = re.search(
-        r"lsPopViewAll2\s*\(\s*'[0-9]+'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'([0-9]{8})'",
-        html,
-    )
-    return match.group(1) if match else fallback
 
 
 def parse_law_html(html: str, lsi_seq: str, law_name: str = "") -> LawInfo:
@@ -221,6 +216,13 @@ def _extract_annexes(tree: HTMLParser) -> list[Annex]:
             textarea = item.css_first("textarea")
             if textarea:
                 share_url = " ".join(textarea.text(strip=True).split())
+
+        if not share_url:
+            viewer = cover.css_first("a[onclick*='lsBylInfoPLinkR.do']")
+            onclick = (viewer.attributes.get("onclick") or "") if viewer else ""
+            viewer_match = re.search(r"'(lsBylInfoPLinkR\.do[^']*)'", onclick)
+            if viewer_match:
+                share_url = urljoin(_LAW_BASE_URL, viewer_match.group(1))
 
         annexes.append(
             Annex(

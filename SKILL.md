@@ -25,8 +25,8 @@ script/klaw annex "근로기준법" "신체장해등급" --json
 
 | 명령 | 반환 내용 |
 |---|---|
-| `search <검색어>` | `results`, `total_count`, `page`, `has_next`. 결과마다 `law_name`, `lsi_seq`, `law_type` |
-| `search -s body` / `-s title` | 본문/제목 검색. 결과에 `matched_articles`의 `article_number`, `article_title` 추가 |
+| `search <검색어>` | `results`, `total_count`, `page`, `has_next`. 결과마다 `law_name`, `lsi_seq`, `law_type`, `effective_date`(시행일 YYYYMMDD), `is_current` |
+| `search -s body` / `-s title` | 본문/제목 검색. 결과에 `matched_articles`의 `article_number`, `article_title` 추가. 별표·서식이 일치하면 `article_number`가 `별표 1` 형태 |
 | `show <법령명>` | `law_name`, `lsiSeq`, `articles` 배열. 각 항목은 `article`, `title`, `text` |
 | `article <법령명> <조문번호>` | `article`, `title`, `text` |
 | `text <법령명>` | `law_name`, `lsiSeq`, `full_text` (별표 본문 제외) |
@@ -34,7 +34,8 @@ script/klaw annex "근로기준법" "신체장해등급" --json
 | `annex <법령명> <참조>` | 번호·제목·seq로 선택한 별표의 `label`, `title`, `text` 및 원문 링크 |
 
 `search`의 기본 범위는 `name`. `--max`는 1 이상(기본 20), 서버 요청 상한 100이며
-`--page`는 1부터 시작한다. `has_next`로 다음 페이지를 판단한다.
+`--page`는 1부터 시작한다. `has_next`로 다음 페이지를 판단한다. 같은 `lsi_seq`는 하나로 합치므로 결과 수가 `--max`보다 적을 수 있다.
+`is_current`가 `false`면 아직 시행되지 않은 법령이다. `show`·`article`·`text`·`annex`는 이름이 같으면 현행 법령을 선택한다.
 범위는 `name|body|title` 중 하나를 정확히 입력한다. 잘못된 범위·빈 검색어·0 이하의 페이지와 결과 수는 종료 코드 4로 거부한다.
 일반 조문 번호는 `제56조`, `56조`, `56`을 지원한다. 가지조문은 `제2조의2`, `2조의2`, `2의2`를 지원한다. 공백은 무시하며 잘못된 번호는 종료 코드 4로 거부한다.
 
@@ -72,8 +73,8 @@ script/klaw annex "근로기준법" "신체장해등급" --json
 
 | 코드 | 의미와 대응 |
 |---|---|
-| 1 | 네트워크 또는 예상치 못한 오류. 메시지를 확인하고 일시적 오류일 때 제한적으로 재시도 |
-| 2 | 파싱 오류 또는 CLI 사용법 오류. 메시지에 따라 `--no-cache` 재조회 또는 인수 수정 |
+| 1 | 네트워크·사이트 오류 페이지 또는 예상치 못한 오류. 메시지를 확인하고 일시적 오류일 때 제한적으로 재시도 |
+| 2 | 파싱 오류(사이트 구조 변경 가능성) 또는 CLI 사용법 오류. 메시지에 따라 `--no-cache` 재조회 또는 인수 수정 |
 | 3 | 법령·조문·별표를 찾지 못함. `search`, `show`, `annex` 목록으로 해당 식별자 확인 |
 | 4 | 애플리케이션의 인수 오류. 메시지에 따라 인수 수정 |
 
